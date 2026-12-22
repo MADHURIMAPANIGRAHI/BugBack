@@ -1,0 +1,206 @@
+<div align="center">
+
+# BugBack
+
+**A spot check for your own code.**
+
+BugBack plants one small bug in a student's JavaScript function and gives them 3 minutes to find it.
+Grading is automatic, and faculty see who may need a viva.
+
+![MongoDB](https://img.shields.io/badge/MongoDB-database-47A248?logo=mongodb&logoColor=white)
+![Express](https://img.shields.io/badge/Express-API-000000?logo=express&logoColor=white)
+![React](https://img.shields.io/badge/React-frontend-61DAFB?logo=react&logoColor=black)
+![Node.js](https://img.shields.io/badge/Node.js-backend-5FA04E?logo=nodedotjs&logoColor=white)
+
+<!-- Add once the image exists:
+<img src="docs/screenshots/hero.png" width="900" alt="BugBack challenge screen" />
+-->
+
+<sub>Built by <b>Madhurima Panigrahi</b></sub>
+
+</div>
+
+---
+
+> **The 30-second version**
+>
+> - **What it is:** a MERN app that tests whether students understand the code they upload.
+> - **The interesting part:** the system creates the bug, so it already knows the answer. No LLM grades anything.
+> - **Engineering:** AST parsing with Babel, server-side timing, role and ownership checks. Uploaded code is never run.
+
+## Contents
+
+[Take a look](#take-a-look) · [The problem](#the-problem) · [What it does](#what-bugback-does) ·
+[Features](#features) · [How it works](#how-it-works) · [Tech stack](#tech-stack-and-why) ·
+[Safety](#safety-fairness-and-privacy) · [Run it locally](#run-it-locally) · [Testing](#testing) ·
+[AI experience](#ai-development-experience-code0) · [Layout](#repository-layout) ·
+[Limitations](#limitations-and-roadmap)
+
+---
+
+## Take a look
+
+TODO: add screenshots or a short demo video.
+
+<!-- Add once the images exist:
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/challenge.png" alt="Timed challenge" /><br /><sub><b>The challenge.</b> Find the bug before time runs out.</sub></td>
+    <td width="50%"><img src="docs/screenshots/report.png" alt="Faculty report" /><br /><sub><b>The report.</b> Scores and the needs-viva list.</sub></td>
+  </tr>
+</table>
+-->
+
+---
+
+## The problem
+
+Students can submit code they cannot fully explain. A viva can reveal this, but faculty rarely have time to question everyone.
+
+| Existing option | Limitation |
+|---|---|
+| Oral viva | Takes a lot of faculty time |
+| Plagiarism checker | Compares code, but does not test understanding |
+| Coding tests | Use new puzzles, not the student's own code |
+
+---
+
+## What BugBack does
+
+1. **Faculty create an assignment** and share a join code.
+2. **The student uploads** one `.js` file.
+3. **BugBack plants a bug** inside one function.
+4. **The student has 3 minutes** to pick the line and the bug type.
+5. **Faculty see the results** and who needs a viva.
+
+---
+
+## Features
+
+| Feature | What it does | Status |
+|---|---|---|
+| Accounts and roles | Separate faculty and student access | Planned |
+| Join codes | Students join an assignment | Planned |
+| Safe upload | One `.js` file with type, size and syntax checks | Planned |
+| Bug planting | Swaps `<` / `<=` or `&&` / <code>&#124;&#124;</code> | Planned |
+| Timed attempt | 3 minutes, one submission, checked on the server | Planned |
+| Automatic grading | 70 points for the line, 30 for the bug type | Planned |
+| Faculty report | Scores and a needs-viva list | Planned |
+| Fairness controls | Skip, report an unfair bug, void an attempt | Planned |
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    S([Student]) -->|.js file| UI[React client]
+    F([Faculty]) --> UI
+    UI -->|REST| API[Express API]
+    API --> M[Mutation service: Babel]
+    API --> G[Grading service]
+    API <--> DB[(MongoDB)]
+```
+
+| The student sees | The server keeps |
+|---|---|
+| The changed function | The answer line and bug type |
+| A countdown | The real expiry time |
+| Their score | Ownership and role checks |
+
+Details: [product requirements](PRD.md) · [API reference](docs/API.md) · [design decisions](docs/DECISIONS.md)
+
+---
+
+## Tech stack and why
+
+| Layer | Choice | Why |
+|---|---|---|
+| Frontend | React.js | Reusable components for student and faculty screens |
+| Backend | Node.js, Express.js | One language across the app |
+| Database | MongoDB | Flexible documents for submissions and challenges |
+| Parsing | `@babel/parser` | Finds functions and operators reliably |
+| Validation | Zod | Checks every request |
+| Auth | JWT, bcrypt | Login sessions and password hashing |
+| Testing | Jest, Supertest | Unit and API tests |
+
+---
+
+## Safety, fairness and privacy
+
+- Uploaded code is parsed, never executed.
+- Answers are never sent to the student's browser.
+- Every ID is checked for ownership.
+- A result is a signal for a viva, **not** proof of cheating.
+
+---
+
+## Run it locally
+
+You need Node.js (current LTS), npm and MongoDB (local or Atlas).
+
+```bash
+git clone https://github.com/MADHURIMAPANIGRAHI/BugBack.git
+cd BugBack
+cd server && npm install && cp .env.example .env
+npm run dev
+```
+
+In a second terminal, from the repository root:
+
+```bash
+cd client && npm install && npm run dev
+```
+
+Open the address printed by the client.
+
+| Variable | Purpose |
+|---|---|
+| `PORT` | API port |
+| `MONGODB_URI` | Database connection |
+| `JWT_SECRET` | Signs login tokens |
+| `CLIENT_ORIGIN` | Allowed frontend address |
+
+---
+
+## Testing
+
+```bash
+cd server && npm test
+```
+
+The test plan and results are in [docs/TESTING.md](docs/TESTING.md).
+
+---
+
+## AI development experience (Code0)
+
+TODO: two or three sentences on how Code0 helped and where you corrected it.
+
+| # | Task | How Code0 helped | What I verified | Outcome |
+|---|---|---|---|---|
+| 1 | TODO | TODO | TODO | TODO |
+| 2 | TODO | TODO | TODO | TODO |
+| 3 | TODO | TODO | TODO | TODO |
+
+---
+
+## Repository layout
+
+```text
+├── client/src/   # features, components, api
+├── server/src/   # routes, controllers, services, models, validators, middleware
+├── docs/         # API, testing, decisions
+└── PRD.md
+```
+
+---
+
+## Limitations and roadmap
+
+- A student can compare the changed function with their original file.
+- A planted bug may not change the program's behaviour.
+- Uploading a file does not prove who wrote it.
+- Anyone can register as faculty in this demo version.
+
+**Next:** team quizzes using `git blame`, test-verified bugs in a sandbox, retests and progress tracking.
