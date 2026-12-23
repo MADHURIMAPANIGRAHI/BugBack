@@ -50,6 +50,7 @@ export function StudentDashboard() {
   const [subsLoading, setSubsLoading] = useState(false);
   const [subsError, setSubsError] = useState('');
   const [generatingSubId, setGeneratingSubId] = useState(null);
+  const [showNewUpload, setShowNewUpload] = useState(false);
 
   const loadAssignments = useCallback(async (signal) => {
     setLoading(true);
@@ -95,6 +96,7 @@ export function StudentDashboard() {
   }, []);
 
   useEffect(() => {
+    setShowNewUpload(false);
     const controller = new AbortController();
     loadSubmissions(selectedId, controller.signal);
     return () => controller.abort();
@@ -219,28 +221,33 @@ export function StudentDashboard() {
         {/* Glass KPI Summary Strip */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { label: 'Joined assignments', value: loading ? '—' : stats.joined, tone: 'pine' },
-            { label: 'Uploads (selected)', value: subsLoading ? '—' : stats.uploads, tone: 'neutral' },
-            { label: 'Completed checks', value: subsLoading ? '—' : stats.completed, tone: 'pine' },
+            { label: 'Joined assignments', value: stats.joined, isLoading: loading, tone: 'pine' },
+            { label: 'Uploads (selected)', value: stats.uploads, isLoading: subsLoading, tone: 'neutral' },
+            { label: 'Completed checks', value: stats.completed, isLoading: subsLoading, tone: 'pine' },
             {
               label: 'Average score',
               value: stats.avgScore !== null ? `${stats.avgScore}` : '—',
+              isLoading: loading || subsLoading,
               tone: stats.avgScore !== null && stats.avgScore < 70 ? 'pink' : 'pine',
             },
           ].map((kpi) => (
             <div key={kpi.label} className={`${GLASS_CARD} p-5 hover:border-white/[0.15]`}>
               <p className="text-xs font-medium text-ink-muted">{kpi.label}</p>
-              <p
-                className={`mt-2 font-mono text-3xl font-semibold tracking-tight ${
-                  kpi.tone === 'pink'
-                    ? 'text-pink'
-                    : kpi.tone === 'pine'
-                      ? 'text-pine'
-                      : 'text-ink'
-                }`}
-              >
-                {kpi.value}
-              </p>
+              {kpi.isLoading ? (
+                <div className="skeleton mt-2.5 h-9 w-16 rounded-lg" aria-busy="true" />
+              ) : (
+                <p
+                  className={`mt-2 font-mono text-3xl font-semibold tracking-tight ${
+                    kpi.tone === 'pink'
+                      ? 'text-pink'
+                      : kpi.tone === 'pine'
+                        ? 'text-pine'
+                        : 'text-ink'
+                  }`}
+                >
+                  {kpi.value}
+                </p>
+              )}
             </div>
           ))}
         </section>
@@ -273,9 +280,12 @@ export function StudentDashboard() {
             </h2>
 
             {loading ? (
-              <div className="space-y-3">
+              <div className="space-y-3" aria-busy="true" aria-label="Loading classes">
                 {[1, 2].map((n) => (
-                  <div key={n} className={`${GLASS_CARD} h-20 animate-pulse p-4`} />
+                  <div key={n} className={`${GLASS_CARD} space-y-2 p-4`}>
+                    <div className="skeleton h-4 w-2/3 rounded-md" />
+                    <div className="skeleton h-3 w-1/2 rounded-md" />
+                  </div>
                 ))}
               </div>
             ) : assignments.length === 0 ? (
@@ -305,8 +315,8 @@ export function StudentDashboard() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <span className="font-medium text-ink">{item.title}</span>
-                        <span className="shrink-0 font-mono text-[11px] text-ink-muted">
-                          {formatDate(item.createdAt)}
+                        <span className="shrink-0 font-mono text-[11px] text-pine">
+                          {item.questionCount || 1}Q
                         </span>
                       </div>
                       {item.description && (
@@ -335,10 +345,60 @@ export function StudentDashboard() {
                     )}
                   </div>
 
-                  <UploadCode
-                    assignmentId={activeAssignment.id}
-                    onUploaded={() => loadSubmissions(activeAssignment.id)}
-                  />
+                  {subsLoading ? (
+                    <div className="skeleton h-24 rounded-2xl" aria-busy="true" />
+                  ) : submissions.some((s) => !s.attempt) && !showNewUpload ? (
+                    (() => {
+                      const hasRetakeReady = submissions.some((s) => !s.challengeId && !s.attempt);
+                      return (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-pine-border bg-pine-soft/60 px-5 py-4">
+                          <div className="space-y-0.5">
+                            <p className="text-sm font-medium text-pine">
+                              {hasRetakeReady
+                                ? 'Retake enabled by your instructor'
+                                : 'Finish your live challenge first'}
+                            </p>
+                            <p className="text-xs text-ink-secondary">
+                              {hasRetakeReady
+                                ? 'Click Generate challenge below to reuse the same file, or upload/paste new code.'
+                                : 'Complete the pending challenge below before uploading another file.'}
+                            </p>
+                          </div>
+                          {hasRetakeReady && (
+                            <button
+                              type="button"
+                              onClick={() => setShowNewUpload(true)}
+                              className="shrink-0 rounded-xl border border-pine/50 bg-black/30 px-3.5 py-2 text-xs font-medium text-pine transition-colors hover:bg-pine hover:text-[#04070d]"
+                            >
+                              Upload / paste new code
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()
+                  ) : (
+                    <div className="space-y-3">
+                      {showNewUpload && (
+                        <div className="flex items-center justify-between text-xs text-ink-muted">
+                          <span>Uploading a new file for your retake.</span>
+                          <button
+                            type="button"
+                            onClick={() => setShowNewUpload(false)}
+                            className="font-medium text-pine hover:underline"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+                      <UploadCode
+                        assignmentId={activeAssignment.id}
+                        onUploaded={() => {
+                          setShowNewUpload(false);
+                          loadSubmissions(activeAssignment.id);
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className={`${GLASS_CARD} space-y-4 p-6`}>
@@ -361,9 +421,9 @@ export function StudentDashboard() {
                   )}
 
                   {subsLoading ? (
-                    <div className="space-y-2.5">
+                    <div className="space-y-2.5" aria-busy="true" aria-label="Loading submissions">
                       {[1, 2].map((n) => (
-                        <div key={n} className="h-16 animate-pulse rounded-xl bg-white/[0.04]" />
+                        <div key={n} className="skeleton h-16 rounded-xl" />
                       ))}
                     </div>
                   ) : submissions.length === 0 ? (
@@ -395,20 +455,24 @@ export function StudentDashboard() {
                                       'border-white/[0.1] text-ink-muted'
                                     }`}
                                   >
-                                    {attempt.status.replace('_', ' ')}
+                                    {attempt.status === 'voided'
+                                      ? 'cancelled'
+                                      : attempt.status.replace('_', ' ')}
                                   </span>
                                 )}
                               </div>
                               <p className="text-xs text-ink-muted">
                                 Uploaded {formatDate(sub.createdAt)}
-                                {sub.challengeStarted && !attempt && ' · Timer started'}
+                                {(sub.questionCount || 1) > 1 &&
+                                  ` · ${sub.completedCount || 0}/${sub.questionCount} questions done`}
+                                {sub.challengeStarted && !attempt && ' · In progress'}
                               </p>
                             </div>
 
                             {attempt ? (
                               <div className="flex items-center gap-3">
                                 <span className="font-mono text-sm font-semibold text-ink">
-                                  {attempt.status === 'voided' ? 'Voided' : `${attempt.score} / 100`}
+                                  {attempt.status === 'voided' ? 'Cancelled' : `${attempt.score} / 100`}
                                 </span>
                               </div>
                             ) : (
