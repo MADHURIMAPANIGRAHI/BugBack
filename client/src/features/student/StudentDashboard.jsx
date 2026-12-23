@@ -210,7 +210,7 @@ export function StudentDashboard() {
             <button
               type="submit"
               disabled={joining}
-              className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-pine px-5 text-sm font-semibold text-[#04070d] shadow-[0_0_22px_-6px_rgba(0,166,230,0.65)] transition-all hover:bg-pine-hover disabled:opacity-60"
+              className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-pink px-5 text-sm font-semibold text-white shadow-[0_0_22px_-6px_rgba(255,46,147,0.7)] transition-all hover:brightness-110 disabled:opacity-60"
             >
               <PlusIcon className="h-4 w-4" strokeWidth="2.4" />
               {joining ? 'Joining...' : 'Join class'}
@@ -480,7 +480,7 @@ export function StudentDashboard() {
                                 type="button"
                                 disabled={isBusy}
                                 onClick={() => handleStartOrGenerate(sub)}
-                                className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-xl bg-pine px-4 py-2 text-xs font-semibold text-[#04070d] shadow-[0_0_18px_-6px_rgba(0,166,230,0.6)] transition-all hover:bg-pine-hover disabled:opacity-60"
+                                className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-xl bg-pink px-4 py-2 text-xs font-semibold text-white shadow-[0_0_18px_-6px_rgba(255,46,147,0.7)] transition-all hover:brightness-110 disabled:opacity-60"
                               >
                                 {isBusy
                                   ? 'Preparing...'

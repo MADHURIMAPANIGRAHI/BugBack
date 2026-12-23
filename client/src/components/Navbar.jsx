@@ -43,14 +43,12 @@ export function Navbar() {
 
   // Compute morphing outer pill styles cleanly for both scrolled and expanded states
   const containerClasses = scrolled
-    ? `max-w-3xl mt-5 border border-white/[0.12] bg-[#080b10]/80 backdrop-blur-xl shadow-[0_20px_50px_-16px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.08)] ${
-        menuOpen ? 'rounded-3xl' : 'rounded-full'
-      }`
-    : `max-w-full mt-0 border border-transparent ${
-        menuOpen
-          ? 'bg-[#080b10]/92 backdrop-blur-xl border-b-white/[0.1] rounded-b-2xl'
-          : 'bg-transparent rounded-none'
-      }`;
+    ? `max-w-3xl mt-5 border border-white/[0.12] bg-[#080b10]/80 backdrop-blur-xl shadow-[0_20px_50px_-16px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.08)] ${menuOpen ? 'rounded-3xl' : 'rounded-full'
+    }`
+    : `max-w-full mt-0 border border-transparent ${menuOpen
+      ? 'bg-[#080b10]/92 backdrop-blur-xl border-b-white/[0.1] rounded-b-2xl'
+      : 'bg-transparent rounded-none'
+    }`;
 
   return (
     <header className="animate-navbar-spring pointer-events-none fixed inset-x-0 top-0 z-50 px-3 sm:px-4">
@@ -59,9 +57,8 @@ export function Navbar() {
       >
         {/* Main horizontal bar */}
         <div
-          className={`flex items-center justify-between gap-4 transition-[height,padding] duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] ${
-            scrolled ? 'h-14 px-4 sm:px-5' : 'h-[72px] px-4 sm:px-8 lg:px-14'
-          }`}
+          className={`flex items-center justify-between gap-4 transition-[height,padding] duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] ${scrolled ? 'h-14 px-4 sm:px-5' : 'h-[72px] px-4 sm:px-8 lg:px-14'
+            }`}
         >
           {/* Left: Brand logo */}
           <Link
@@ -69,9 +66,8 @@ export function Navbar() {
             className="inline-flex shrink-0 items-center gap-2.5 font-semibold tracking-tight text-ink no-underline"
           >
             <span
-              className={`inline-flex items-center justify-center rounded-lg border border-pine-border bg-pine-soft text-pine transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] ${
-                scrolled ? 'h-7 w-7' : 'h-8 w-8'
-              }`}
+              className={`inline-flex items-center justify-center rounded-lg border border-pine-border bg-pine-soft text-pine transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] ${scrolled ? 'h-7 w-7' : 'h-8 w-8'
+                }`}
             >
               <BugMarkIcon className="h-4 w-4" />
             </span>
@@ -120,7 +116,7 @@ export function Navbar() {
             ) : (
               <Link
                 to="/register"
-                className="rounded-full bg-pine px-4 py-2 text-sm font-semibold text-[#04070d] shadow-[0_0_22px_-6px_rgba(0,166,230,0.7)] transition-all duration-200 hover:bg-pine-hover hover:shadow-[0_0_28px_-4px_rgba(0,166,230,0.85)]"
+                className="rounded-full bg-pink px-4 py-2 text-sm font-semibold text-white shadow-[0_0_22px_-6px_rgba(255,46,147,0.75)] transition-all duration-200 hover:brightness-110 hover:shadow-[0_0_28px_-4px_rgba(255,46,147,0.9)]"
               >
                 Get started
               </Link>
@@ -141,15 +137,13 @@ export function Navbar() {
 
         {/* Mobile animated accordion dropdown inside the navbar container */}
         <div
-          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] md:hidden ${
-            menuOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-          }`}
+          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.25,1,0.5,1)] md:hidden ${menuOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+            }`}
         >
           <div className="overflow-hidden">
             <div
-              className={`space-y-3 border-t border-white/[0.08] pb-5 pt-3 ${
-                scrolled ? 'px-5' : 'px-4 sm:px-8'
-              }`}
+              className={`space-y-3 border-t border-white/[0.08] pb-5 pt-3 ${scrolled ? 'px-5' : 'px-4 sm:px-8'
+                }`}
             >
               {!user && (
                 <nav className="flex flex-col gap-1" aria-label="Mobile sections">
@@ -195,14 +189,14 @@ export function Navbar() {
                   <Link
                     to="/login"
                     onClick={() => setMenuOpen(false)}
-                    className="rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 py-2.5 text-center text-sm font-medium text-ink transition-colors hover:border-white/25"
+                    className="rounded-xl border border-white/25 bg-white/[0.04] px-4 py-2.5 text-center text-sm font-medium text-ink transition-colors hover:border-white/25"
                   >
                     Sign in
                   </Link>
                   <Link
                     to="/register"
                     onClick={() => setMenuOpen(false)}
-                    className="rounded-full bg-pine px-4 py-2.5 text-center text-sm font-semibold text-[#04070d] shadow-[0_0_20px_-6px_rgba(0,166,230,0.65)] transition-colors hover:bg-pine-hover"
+                    className="rounded-full bg-pink px-4 py-2.5 text-center text-sm font-semibold text-white shadow-[0_0_20px_-6px_rgba(255,46,147,0.7)] transition-all hover:brightness-110"
                   >
                     Get started
                   </Link>

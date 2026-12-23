@@ -237,13 +237,13 @@ export function LandingPage() {
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 <Link
                   to="/register"
-                  className="inline-flex items-center rounded-md bg-pine px-6 py-3 text-base font-semibold text-[#04070d] transition-transform duration-150 hover:-translate-y-0.5 hover:bg-pine-hover"
+                  className="inline-flex items-center rounded-md bg-pink px-6 py-3 text-base font-semibold text-white shadow-[0_0_24px_-6px_rgba(255,46,147,0.75)] transition-all duration-150 hover:-translate-y-0.5 hover:brightness-110"
                 >
                   Create an account
                 </Link>
                 <Link
                   to="/login"
-                  className="inline-flex items-center rounded-md border border-line-strong bg-surface/90 px-6 py-3 text-base font-medium text-ink transition-all duration-150 hover:-translate-y-0.5 hover:border-pink-border hover:text-pink"
+                  className="inline-flex items-center rounded-md border border-pine-border bg-pine-soft/40 px-6 py-3 text-base font-medium text-pine transition-all duration-150 hover:-translate-y-0.5 hover:bg-pine-soft"
                 >
                   Sign in
                 </Link>
@@ -711,13 +711,13 @@ export function LandingPage() {
               <div className="flex flex-wrap gap-3">
                 <Link
                   to="/register"
-                  className="rounded-md bg-pine px-5 py-2.5 text-base font-semibold text-[#04070d] transition-colors hover:bg-pine-hover"
+                  className="rounded-md bg-pink px-5 py-2.5 text-base font-semibold text-white shadow-[0_0_22px_-6px_rgba(255,46,147,0.75)] transition-all hover:brightness-110"
                 >
                   Get started
                 </Link>
                 <Link
                   to="/login"
-                  className="rounded-md border border-line-strong px-5 py-2.5 text-base font-medium text-ink transition-colors hover:bg-hover"
+                  className="rounded-md border border-pine-border bg-pine-soft/40 px-5 py-2.5 text-base font-medium text-pine transition-colors hover:bg-pine-soft"
                 >
                   Sign in
                 </Link>

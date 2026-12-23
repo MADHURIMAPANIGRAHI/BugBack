@@ -224,7 +224,7 @@ export function RegisterPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="mt-2 w-full rounded-lg bg-pine px-4 py-3 text-[15px] font-semibold text-[#04070d] transition-colors hover:bg-pine-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-2 w-full rounded-lg bg-pink px-4 py-3 text-[15px] font-semibold text-white shadow-[0_0_22px_-6px_rgba(255,46,147,0.75)] transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? 'Creating account...' : `Create ${role} account`}
             </button>

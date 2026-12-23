@@ -395,7 +395,7 @@ export function FacultyDashboard() {
               resetCreateForm();
               setCreateOpen(true);
             }}
-            className="inline-flex w-fit items-center gap-2 rounded-xl bg-pine px-5 py-2.5 text-sm font-semibold text-[#04070d] shadow-[0_0_24px_-4px_rgba(0,166,230,0.6)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-pine-hover hover:shadow-[0_0_32px_-2px_rgba(0,166,230,0.75)]"
+            className="inline-flex w-fit items-center gap-2 rounded-xl bg-pink px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_-4px_rgba(255,46,147,0.65)] transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-[0_0_32px_-2px_rgba(255,46,147,0.8)]"
           >
             <PlusIcon className="h-4 w-4" strokeWidth="2.4" />
             New assignment
@@ -562,7 +562,7 @@ export function FacultyDashboard() {
                       resetCreateForm();
                       setCreateOpen(true);
                     }}
-                    className="mt-5 inline-flex items-center gap-2 rounded-xl bg-pine px-4 py-2 text-sm font-semibold text-[#04070d] shadow-[0_0_20px_-4px_rgba(0,166,230,0.55)] transition-all hover:bg-pine-hover"
+                    className="mt-5 inline-flex items-center gap-2 rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-white shadow-[0_0_20px_-4px_rgba(255,46,147,0.6)] transition-all hover:brightness-110"
                   >
                     <PlusIcon className="h-4 w-4" strokeWidth="2.4" />
                     Create assignment
