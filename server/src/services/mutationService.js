@@ -209,6 +209,122 @@ function collectSyntaxCandidates(source, fnInfo) {
   return candidates;
 }
 
+function collectAssignmentInConditionCandidates(source, fnInfo) {
+  const candidates = [];
+
+  fnInfo.path.traverse({
+    BinaryExpression(nodePath) {
+      const { node, parent, parentKey } = nodePath;
+      if (parentKey !== 'test') return;
+      if (!parent || (parent.type !== 'IfStatement' && parent.type !== 'WhileStatement')) return;
+      if (node.operator !== '===' && node.operator !== '==') return;
+      // Only mutate when LHS is a plain variable so assignment stays valid JS
+      if (node.left.type !== 'Identifier') return;
+
+      const range = findOperatorRange(source, node);
+      if (!range) return;
+      candidates.push({
+        type: 'assignment_in_condition',
+        fnInfo,
+        start: range.start,
+        end: range.end,
+        original: node.operator,
+        replacement: '=',
+        line: getLineNumberAt(source, range.start),
+      });
+    },
+  });
+
+  return candidates;
+}
+
+function collectLoopBugCandidates(source, fnInfo) {
+  const candidates = [];
+
+  fnInfo.path.traverse({
+    ForStatement(nodePath) {
+      const { init, update } = nodePath.node;
+
+      if (update && update.type === 'UpdateExpression' && (update.operator === '++' || update.operator === '--')) {
+        const text = source.slice(update.start, update.end);
+        const localIdx = text.indexOf(update.operator);
+        if (localIdx !== -1) {
+          const start = update.start + localIdx;
+          candidates.push({
+            type: 'loop_bug',
+            fnInfo,
+            start,
+            end: start + 2,
+            original: update.operator,
+            replacement: update.operator === '++' ? '--' : '++',
+            line: getLineNumberAt(source, start),
+          });
+        }
+      }
+
+      if (update && update.type === 'AssignmentExpression' && (update.operator === '+=' || update.operator === '-=')) {
+        const range = findOperatorRange(source, update);
+        if (range) {
+          candidates.push({
+            type: 'loop_bug',
+            fnInfo,
+            start: range.start,
+            end: range.end,
+            original: update.operator,
+            replacement: update.operator === '+=' ? '-=' : '+=',
+            line: getLineNumberAt(source, range.start),
+          });
+        }
+      }
+
+      if (init && init.type === 'VariableDeclaration') {
+        init.declarations.forEach((decl) => {
+          if (decl.init && decl.init.type === 'NumericLiteral' && decl.init.value === 0) {
+            candidates.push({
+              type: 'loop_bug',
+              fnInfo,
+              start: decl.init.start,
+              end: decl.init.end,
+              original: '0',
+              replacement: '1',
+              line: getLineNumberAt(source, decl.init.start),
+            });
+          }
+        });
+      }
+    },
+  });
+
+  return candidates;
+}
+
+function collectReturnBugCandidates(source, fnInfo) {
+  const candidates = [];
+
+  fnInfo.path.traverse({
+    ReturnStatement(nodePath) {
+      const { node } = nodePath;
+      if (!node.argument) return;
+      // Only mutate single-line returns so line numbers never shift
+      if (node.loc.start.line !== node.argument.loc.end.line) return;
+
+      const start = node.start + 'return'.length;
+      const end = node.argument.end;
+      candidates.push({
+        type: 'return_bug',
+        fnInfo,
+        start,
+        end,
+        original: source.slice(node.start, end),
+        replacement: '',
+        line: getLineNumberAt(source, node.start),
+      });
+    },
+  });
+
+  return candidates;
+}
+
 function collectCandidatesForType(source, fnInfo, bugType) {
   if (bugType === 'logical' || bugType === 'unit_boundary') {
     return collectLogicalAndBoundaryCandidates(source, fnInfo).filter((c) => c.type === bugType);
@@ -216,6 +332,9 @@ function collectCandidatesForType(source, fnInfo, bugType) {
   if (bugType === 'functional') return collectFunctionalCandidates(source, fnInfo);
   if (bugType === 'data') return collectDataCandidates(source, fnInfo);
   if (bugType === 'syntax') return collectSyntaxCandidates(source, fnInfo);
+  if (bugType === 'assignment_in_condition') return collectAssignmentInConditionCandidates(source, fnInfo);
+  if (bugType === 'loop_bug') return collectLoopBugCandidates(source, fnInfo);
+  if (bugType === 'return_bug') return collectReturnBugCandidates(source, fnInfo);
   return [];
 }
 
