@@ -1,3 +1,4 @@
+const Assignment = require('../models/Assignment');
 const Challenge = require('../models/Challenge');
 const Attempt = require('../models/Attempt');
 const { gradeAttempt } = require('../services/gradingService');
@@ -74,4 +75,62 @@ const submitAttempt = asyncHandler(async (req, res) => {
   });
 });
 
-module.exports = { submitAttempt };
+const reportAttempt = asyncHandler(async (req, res) => {
+  const attempt = await Attempt.findById(req.params.id);
+  if (!attempt) {
+    throw new AppError(404, 'NOT_FOUND', 'Attempt not found');
+  }
+
+  if (attempt.studentId.toString() !== req.user._id.toString()) {
+    throw new AppError(403, 'FORBIDDEN', 'You can only report your own attempt');
+  }
+
+  if (attempt.status === 'voided') {
+    throw new AppError(400, 'ALREADY_VOIDED', 'This attempt has already been voided');
+  }
+
+  attempt.unfairReason = req.body.reason;
+  attempt.reportedAt = new Date();
+  await attempt.save();
+
+  res.status(200).json({
+    attempt: {
+      id: attempt._id.toString(),
+      status: attempt.status,
+      unfairReason: attempt.unfairReason,
+      reportedAt: attempt.reportedAt,
+    },
+  });
+});
+
+const voidAttempt = asyncHandler(async (req, res) => {
+  const attempt = await Attempt.findById(req.params.id);
+  if (!attempt) {
+    throw new AppError(404, 'NOT_FOUND', 'Attempt not found');
+  }
+
+  const assignment = await Assignment.findById(attempt.assignmentId);
+  if (!assignment) {
+    throw new AppError(404, 'NOT_FOUND', 'Assignment not found');
+  }
+
+  if (assignment.facultyId.toString() !== req.user._id.toString()) {
+    throw new AppError(403, 'FORBIDDEN', 'You can only void attempts in your own assignments');
+  }
+
+  attempt.status = 'voided';
+  attempt.voidedAt = new Date();
+  attempt.voidedBy = req.user._id;
+  await attempt.save();
+
+  res.status(200).json({
+    attempt: {
+      id: attempt._id.toString(),
+      status: attempt.status,
+      voidedAt: attempt.voidedAt,
+      voidedBy: attempt.voidedBy.toString(),
+    },
+  });
+});
+
+module.exports = { submitAttempt, reportAttempt, voidAttempt };
