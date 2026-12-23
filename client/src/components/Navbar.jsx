@@ -116,7 +116,7 @@ export function Navbar() {
             ) : (
               <Link
                 to="/register"
-                className="rounded-full bg-pink px-4 py-2 text-sm font-semibold text-white shadow-[0_0_22px_-6px_rgba(255,46,147,0.75)] transition-all duration-200 hover:brightness-110 hover:shadow-[0_0_28px_-4px_rgba(255,46,147,0.9)]"
+                className="rounded-full bg-pine px-4 py-2 text-sm font-semibold text-[#04070d] shadow-[0_0_22px_-6px_rgba(0,166,230,0.7)] transition-all duration-200 hover:bg-pine-hover hover:shadow-[0_0_28px_-4px_rgba(0,166,230,0.85)]"
               >
                 Get started
               </Link>
@@ -196,7 +196,7 @@ export function Navbar() {
                   <Link
                     to="/register"
                     onClick={() => setMenuOpen(false)}
-                    className="rounded-full bg-pink px-4 py-2.5 text-center text-sm font-semibold text-white shadow-[0_0_20px_-6px_rgba(255,46,147,0.7)] transition-all hover:brightness-110"
+                    className="rounded-full bg-pine px-4 py-2.5 text-center text-sm font-semibold text-[#04070d] shadow-[0_0_20px_-6px_rgba(0,166,230,0.65)] transition-colors hover:bg-pine-hover"
                   >
                     Get started
                   </Link>

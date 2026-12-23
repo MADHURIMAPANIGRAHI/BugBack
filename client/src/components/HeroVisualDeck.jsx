@@ -82,8 +82,8 @@ export function HeroVisualDeck() {
         <svg width="144" height="144" viewBox="0 0 144 144" className="-rotate-90" aria-hidden="true">
           <defs>
             <linearGradient id="dial-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor={isUrgent ? '#ff2e93' : '#00a6e6'} />
-              <stop offset="100%" stopColor="#ff2e93" />
+              <stop offset="0%" stopColor={isUrgent ? '#ff10a8' : '#00a6e6'} />
+              <stop offset="100%" stopColor="#ff10a8" />
             </linearGradient>
           </defs>
           <circle

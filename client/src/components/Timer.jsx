@@ -44,7 +44,7 @@ export function Timer({ expiresAt, serverNow, durationSeconds = 180, onExpire })
     <div
       className={`rounded-2xl border px-4 py-3 backdrop-blur-xl transition-colors duration-300 ${
         isUrgent
-          ? 'border-pink-border bg-pink-soft/80 shadow-[0_0_24px_-8px_rgba(255,46,147,0.55)]'
+          ? 'border-pink-border bg-pink-soft/80 shadow-[0_0_24px_-8px_rgba(255,16,168,0.55)]'
           : 'border-white/[0.1] bg-[#0b0e14]/75'
       }`}
     >

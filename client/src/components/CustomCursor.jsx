@@ -100,7 +100,7 @@ export function CustomCursor() {
 
   const hidden = !visible || mode === 'hidden';
   const bracketSize = pressed ? 20 : mode === 'code' ? 38 : mode === 'action' ? 34 : 22;
-  const strokeColor = mode === 'code' ? '#ff2e93' : '#00a6e6';
+  const strokeColor = mode === 'code' ? '#ff10a8' : '#00a6e6';
 
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[100]">
@@ -111,7 +111,7 @@ export function CustomCursor() {
           style={{
             left: p.x,
             top: p.y,
-            borderColor: p.isPink ? 'rgba(255,46,147,0.85)' : 'rgba(0,166,230,0.85)',
+            borderColor: p.isPink ? 'rgba(255,16,168,0.85)' : 'rgba(0,166,230,0.85)',
           }}
           className="animate-reticle-ping fixed h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-[3px] border"
         />
@@ -204,7 +204,7 @@ export function CustomCursor() {
               }}
               className="absolute"
             >
-              <path d="M6 0.5V11.5M0.5 6H11.5" stroke="#ff2e93" strokeWidth="2.4" strokeLinecap="round" />
+              <path d="M6 0.5V11.5M0.5 6H11.5" stroke="#ff10a8" strokeWidth="2.4" strokeLinecap="round" />
             </svg>
             <span
               style={{

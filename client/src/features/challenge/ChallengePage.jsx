@@ -350,7 +350,7 @@ export function ChallengePage() {
                   to={`/challenges/${s.id}`}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 font-mono text-xs font-medium transition-all ${
                     isCurrent
-                      ? 'border-pink bg-pink/20 text-pink shadow-[0_0_16px_-6px_rgba(255,46,147,0.65)]'
+                      ? 'border-pink bg-pink/20 text-pink shadow-[0_0_16px_-6px_rgba(255,16,168,0.65)]'
                       : isDone
                         ? isGood
                           ? 'border-pine-border bg-pine-soft text-pine/90'
@@ -663,7 +663,7 @@ export function ChallengePage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full rounded-xl bg-pink px-4 py-3 text-sm font-semibold text-white shadow-[0_0_22px_-6px_rgba(255,46,147,0.7)] transition-all hover:brightness-110 disabled:opacity-60"
+                  className="w-full rounded-xl bg-pine px-4 py-3 text-sm font-semibold text-[#04070d] shadow-[0_0_22px_-6px_rgba(0,166,230,0.6)] transition-all hover:bg-pine-hover disabled:opacity-60"
                 >
                   {submitting ? 'Submitting...' : 'Submit answer'}
                 </button>

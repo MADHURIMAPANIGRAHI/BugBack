@@ -116,7 +116,7 @@ export function AstCanvas3D({ className = '' }) {
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.strokeStyle = touchesBug
-          ? `rgba(255, 46, 147, ${(alpha * 1.1).toFixed(3)})`
+          ? `rgba(255,16,168, ${(alpha * 1.1).toFixed(3)})`
           : `rgba(0, 166, 230, ${alpha.toFixed(3)})`;
         ctx.lineWidth = touchesBug ? 1.1 : 0.8;
         ctx.stroke();
@@ -131,14 +131,14 @@ export function AstCanvas3D({ className = '' }) {
         ctx.beginPath();
         ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
         ctx.fillStyle = p.isBugNode
-          ? `rgba(255, 46, 147, ${alpha.toFixed(3)})`
+          ? `rgba(255,16,168, ${alpha.toFixed(3)})`
           : `rgba(0, 166, 230, ${(alpha * 0.9).toFixed(3)})`;
         ctx.fill();
 
         if (p.isBugNode && p.z > 0.2) {
           ctx.beginPath();
           ctx.arc(p.x, p.y, r + 4.5, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(255, 46, 147, ${(alpha * 0.35).toFixed(3)})`;
+          ctx.strokeStyle = `rgba(255,16,168, ${(alpha * 0.35).toFixed(3)})`;
           ctx.lineWidth = 1;
           ctx.stroke();
         }

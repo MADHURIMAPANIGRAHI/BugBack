@@ -21,20 +21,20 @@
   --color-pine-soft: rgba(0, 166, 230, 0.11);
   --color-pine-border: rgba(0, 166, 230, 0.34);
 
-  /* Neon Pink — surgical mutation / bug-line accent */
-  --color-pink: #ff2e93;
-  --color-pink-soft: rgba(255, 46, 147, 0.11);
-  --color-pink-border: rgba(255, 46, 147, 0.38);
+  /* Electric Neon Pink — high-contrast focal CTA & bug-line accent */
+  --color-pink: #ff10a8;
+  --color-pink-soft: rgba(255, 16, 168, 0.12);
+  --color-pink-border: rgba(255, 16, 168, 0.42);
 
   /* Code editor / diff surfaces */
   --color-terminal: #07090e;
   --color-terminal-bar: #0c1017;
   --color-terminal-hover: #111621;
-  --color-terminal-selected: rgba(255, 46, 147, 0.13);
+  --color-terminal-selected: rgba(255, 16, 168, 0.14);
   --color-terminal-border: rgba(255, 255, 255, 0.09);
   --color-terminal-text: #e6ebf5;
   --color-terminal-muted: #67738a;
-  --color-amber-mark: #ff2e93;
+  --color-amber-mark: #ff10a8;
 
   /* Semantic statuses */
   --color-ok: #34d399;
@@ -322,7 +322,7 @@ body.custom-cursor-active select {
   bottom: -4px;
   height: 1.5px;
   border-radius: 9999px;
-  background: linear-gradient(90deg, #00a6e6, #ff2e93);
+  background: linear-gradient(90deg, #00a6e6, #ff10a8);
   transform: scaleX(0);
   transform-origin: center;
   transition: transform 280ms cubic-bezier(0.25, 1, 0.5, 1);

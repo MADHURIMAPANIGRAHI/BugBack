@@ -77,7 +77,7 @@ export function ComparisonMatrix() {
       {/* Left: Animated bespoke 3D studio render floating seamlessly into Jet Black */}
       <Tilt3D
         maxTilt={6}
-        spotlightColor={isBugBack ? 'rgba(0, 166, 230, 0.16)' : 'rgba(255, 46, 147, 0.14)'}
+        spotlightColor={isBugBack ? 'rgba(0, 166, 230, 0.16)' : 'rgba(255,16,168, 0.14)'}
         className="relative overflow-hidden rounded-2xl"
       >
         <div

@@ -237,13 +237,13 @@ export function LandingPage() {
               <div className="flex flex-wrap items-center gap-4 pt-2">
                 <Link
                   to="/register"
-                  className="inline-flex items-center rounded-md bg-pink px-6 py-3 text-base font-semibold text-white shadow-[0_0_24px_-6px_rgba(255,46,147,0.75)] transition-all duration-150 hover:-translate-y-0.5 hover:brightness-110"
+                  className="inline-flex items-center rounded-md bg-pine px-6 py-3 text-base font-semibold text-[#04070d] shadow-[0_0_22px_-6px_rgba(0,166,230,0.65)] transition-all duration-150 hover:-translate-y-0.5 hover:bg-pine-hover"
                 >
                   Create an account
                 </Link>
                 <Link
                   to="/login"
-                  className="inline-flex items-center rounded-md border border-pine-border bg-pine-soft/40 px-6 py-3 text-base font-medium text-pine transition-all duration-150 hover:-translate-y-0.5 hover:bg-pine-soft"
+                  className="inline-flex items-center rounded-md border border-pink-border bg-surface/90 px-6 py-3 text-base font-medium text-pink transition-all duration-150 hover:-translate-y-0.5 hover:bg-pink-soft"
                 >
                   Sign in
                 </Link>
@@ -525,7 +525,7 @@ export function LandingPage() {
             </dl>
           </div>
 
-          <Tilt3D maxTilt={3.5} spotlightColor="rgba(255, 46, 147, 0.1)" className="h-fit">
+          <Tilt3D maxTilt={3.5} spotlightColor="rgba(255,16,168, 0.1)" className="h-fit">
             <div data-reveal="right" className="overflow-hidden border border-line bg-paper">
               <div className="flex items-center justify-between border-b border-line bg-surface-elevated px-5 py-3.5 font-mono text-sm">
                 <span className="text-ink">Lab 03 · Faculty report preview</span>
@@ -711,13 +711,13 @@ export function LandingPage() {
               <div className="flex flex-wrap gap-3">
                 <Link
                   to="/register"
-                  className="rounded-md bg-pink px-5 py-2.5 text-base font-semibold text-white shadow-[0_0_22px_-6px_rgba(255,46,147,0.75)] transition-all hover:brightness-110"
+                  className="rounded-md bg-pine px-5 py-2.5 text-base font-semibold text-[#04070d] shadow-[0_0_20px_-6px_rgba(0,166,230,0.65)] transition-colors hover:bg-pine-hover"
                 >
                   Get started
                 </Link>
                 <Link
                   to="/login"
-                  className="rounded-md border border-pine-border bg-pine-soft/40 px-5 py-2.5 text-base font-medium text-pine transition-colors hover:bg-pine-soft"
+                  className="rounded-md border border-pink-border px-5 py-2.5 text-base font-medium text-pink transition-colors hover:bg-pink-soft"
                 >
                   Sign in
                 </Link>

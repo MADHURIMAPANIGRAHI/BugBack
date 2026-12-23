@@ -70,7 +70,7 @@ export function WorkflowTimeline() {
                 aria-hidden="true"
                 className={`relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 font-mono text-xs font-semibold transition-all duration-300 ${
                   isCurrent
-                    ? 'scale-105 border-pink bg-[#1f0a16] text-pink shadow-[0_0_22px_-4px_rgba(255,46,147,0.7)]'
+                    ? 'scale-105 border-pink bg-[#1f0a16] text-pink shadow-[0_0_22px_-4px_rgba(255,16,168,0.7)]'
                     : isDone
                       ? 'border-pine bg-[#061c26] text-pine'
                       : 'border-line-strong bg-[#0a0d12] text-ink-muted'
@@ -117,7 +117,7 @@ export function WorkflowTimeline() {
                 !isLast ? 'mb-3' : ''
               } ${
                 isCurrent
-                  ? 'border-pink-border/75 bg-surface-elevated shadow-[0_12px_28px_-18px_rgba(255,46,147,0.5)]'
+                  ? 'border-pink-border/75 bg-surface-elevated shadow-[0_12px_28px_-18px_rgba(255,16,168,0.5)]'
                   : isDone
                     ? 'border-pine-border/40 bg-paper/90 hover:border-pine-border/75'
                     : 'border-line bg-paper/50 hover:border-line-strong hover:bg-surface'

@@ -464,7 +464,7 @@ export function ReportPage() {
                   className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-all ${
                     active
                       ? item.pink
-                        ? 'border-pink/60 bg-pink/15 text-pink shadow-[0_0_16px_-6px_rgba(255,46,147,0.55)]'
+                        ? 'border-pink/60 bg-pink/15 text-pink shadow-[0_0_16px_-6px_rgba(255,16,168,0.55)]'
                         : 'border-pine/60 bg-pine/15 text-pine shadow-[0_0_16px_-6px_rgba(0,166,230,0.55)]'
                       : 'border-white/[0.08] bg-white/[0.03] text-ink-secondary hover:border-white/20 hover:text-ink'
                   }`}
@@ -836,7 +836,7 @@ export function ReportPage() {
                 type="button"
                 disabled={retaking}
                 onClick={handleConfirmRetake}
-                className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-white shadow-[0_0_20px_-6px_rgba(255,46,147,0.7)] hover:brightness-110 disabled:opacity-60"
+                className="rounded-xl bg-pine px-4 py-2 text-sm font-semibold text-[#04070d] shadow-[0_0_20px_-6px_rgba(0,166,230,0.6)] hover:bg-pine-hover disabled:opacity-60"
               >
                 {retaking ? 'Resetting...' : 'Allow retake'}
               </button>
