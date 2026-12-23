@@ -34,7 +34,7 @@ const STATUS_META = {
     className: 'border-pink-border bg-pink-soft text-pink',
   },
   voided: {
-    label: 'Voided by faculty',
+    label: 'Cancelled by faculty',
     className: 'border-white/[0.15] bg-white/[0.06] text-ink-muted',
   },
 };
@@ -44,6 +44,7 @@ export function ChallengePage() {
 
   const [challenge, setChallenge] = useState(null);
   const [attempt, setAttempt] = useState(null);
+  const [siblings, setSiblings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -66,12 +67,23 @@ export function ChallengePage() {
     async (signal) => {
       setLoading(true);
       setError('');
+      setAttempt(null);
+      setChosenLine(null);
+      setChosenType('');
+      setSubmitError('');
+      setConfirmSkip(false);
+      setTimeUp(false);
+      setReportOpen(false);
+      setReportReason('');
+      setReportError('');
+      setReportSaved(false);
       try {
         const data = await apiRequest(`/challenges/${id}/start`, {
           method: 'POST',
           signal,
         });
         setChallenge(data.challenge);
+        setSiblings(Array.isArray(data.siblings) ? data.siblings : []);
         if (data.attempt) {
           setAttempt(data.attempt);
           setReportSaved(Boolean(data.attempt.reported));
@@ -101,6 +113,13 @@ export function ChallengePage() {
     }));
   }, [challenge]);
 
+  const nextSibling = useMemo(() => {
+    if (siblings.length <= 1) return null;
+    const currentIdx = siblings.findIndex((s) => s.id === id);
+    const after = siblings.slice(currentIdx + 1).find((s) => !s.status);
+    return after || siblings.find((s) => !s.status && s.id !== id) || null;
+  }, [siblings, id]);
+
   const selectedBugMeta = chosenType ? BUG_TYPES[chosenType] : null;
 
   async function handleSubmit(e) {
@@ -126,6 +145,11 @@ export function ChallengePage() {
         },
       });
       setAttempt(data.attempt);
+      setSiblings((prev) =>
+        prev.map((s) =>
+          s.id === id ? { ...s, status: data.attempt.status, score: data.attempt.score } : s
+        )
+      );
     } catch (err) {
       if (err.code === 'TIME_EXPIRED' && err.details) {
         setAttempt({
@@ -151,6 +175,11 @@ export function ChallengePage() {
         body: { skip: true },
       });
       setAttempt(data.attempt);
+      setSiblings((prev) =>
+        prev.map((s) =>
+          s.id === id ? { ...s, status: data.attempt.status, score: data.attempt.score } : s
+        )
+      );
       setConfirmSkip(false);
     } catch (err) {
       if (err.code === 'TIME_EXPIRED' && err.details) {
@@ -195,12 +224,23 @@ export function ChallengePage() {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-paper pt-[84px]">
+      <main className="min-h-screen bg-paper pt-[84px]" aria-busy="true" aria-label="Loading challenge">
         <div className="mx-auto max-w-[1280px] space-y-5 px-6 py-10">
-          <div className={`${GLASS_CARD} h-16 animate-pulse`} />
+          <div className={`${GLASS_CARD} p-4`}>
+            <div className="skeleton h-8 w-64 rounded-lg" />
+          </div>
           <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-            <div className={`${GLASS_CARD} h-96 animate-pulse`} />
-            <div className={`${GLASS_CARD} h-72 animate-pulse`} />
+            <div className={`${GLASS_CARD} space-y-2.5 p-5`}>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                <div key={n} className="skeleton h-5 rounded-md" style={{ width: `${55 + (n % 4) * 10}%` }} />
+              ))}
+            </div>
+            <div className={`${GLASS_CARD} space-y-4 p-6`}>
+              <div className="skeleton h-5 w-1/2 rounded-md" />
+              <div className="skeleton h-12 rounded-xl" />
+              <div className="skeleton h-11 rounded-xl" />
+              <div className="skeleton h-11 rounded-xl" />
+            </div>
           </div>
         </div>
       </main>
@@ -239,6 +279,13 @@ export function ChallengePage() {
   }
 
   const statusMeta = attempt ? STATUS_META[attempt.status] || STATUS_META.wrong : null;
+  const completedSiblings = siblings.filter((s) => Boolean(s.status) && s.status !== 'voided');
+  const overallAvg =
+    siblings.length > 1 && completedSiblings.length === siblings.length
+      ? Math.round(
+          completedSiblings.reduce((sum, s) => sum + (s.score || 0), 0) / completedSiblings.length
+        )
+      : null;
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-paper pt-[76px]">
@@ -268,6 +315,11 @@ export function ChallengePage() {
                   {challenge.functionName}()
                 </span>
               )}
+              {siblings.length > 1 && (
+                <span className="rounded-lg border border-white/[0.12] bg-white/[0.04] px-2.5 py-1 font-mono text-xs text-ink-secondary">
+                  Question {challenge?.questionIndex || 1} / {siblings.length}
+                </span>
+              )}
             </div>
           </div>
 
@@ -283,6 +335,44 @@ export function ChallengePage() {
           )}
         </header>
 
+        {siblings.length > 1 && (
+          <nav
+            aria-label="Challenge questions"
+            className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.08] bg-[#0b0e14]/70 px-4 py-2.5 backdrop-blur-xl"
+          >
+            {siblings.map((s) => {
+              const isCurrent = s.id === id;
+              const isDone = Boolean(s.status);
+              const isGood = s.status === 'correct';
+              return (
+                <Link
+                  key={s.id}
+                  to={`/challenges/${s.id}`}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 font-mono text-xs font-medium transition-all ${
+                    isCurrent
+                      ? 'border-pine bg-pine/20 text-pine shadow-[0_0_16px_-6px_rgba(0,166,230,0.65)]'
+                      : isDone
+                        ? isGood
+                          ? 'border-pine-border bg-pine-soft text-pine/90'
+                          : 'border-pink-border bg-pink-soft text-pink/90'
+                        : 'border-white/[0.1] bg-white/[0.03] text-ink-muted hover:border-white/20 hover:text-ink'
+                  }`}
+                >
+                  Q{s.questionIndex}
+                  {isDone && s.score !== null && (
+                    <span className="text-[10px] opacity-80">({s.score})</span>
+                  )}
+                </Link>
+              );
+            })}
+            {overallAvg !== null && (
+              <span className="ml-auto font-mono text-xs font-semibold text-pine">
+                Final avg: {overallAvg} / 100
+              </span>
+            )}
+          </nav>
+        )}
+
         {attempt ? (
           /* Result View */
           <section className={`${GLASS_CARD} mx-auto max-w-2xl space-y-6 p-7 sm:p-9`}>
@@ -295,7 +385,7 @@ export function ChallengePage() {
                 </span>
                 <h2 className="text-2xl font-semibold text-ink">
                   {attempt.status === 'voided'
-                    ? 'Attempt voided'
+                    ? 'Attempt cancelled'
                     : attempt.status === 'skipped'
                       ? 'Challenge skipped'
                       : attempt.status === 'timed_out'
@@ -420,13 +510,21 @@ export function ChallengePage() {
               </div>
             )}
 
-            <div className="flex justify-end border-t border-white/[0.08] pt-4">
+            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-white/[0.08] pt-4">
               <Link
                 to="/student"
-                className="rounded-xl bg-pine px-5 py-2.5 text-sm font-semibold text-[#04070d] hover:bg-pine-hover"
+                className="rounded-xl border border-white/[0.12] px-4 py-2.5 text-sm font-medium text-ink-secondary transition-colors hover:border-white/25 hover:text-ink"
               >
                 Back to dashboard
               </Link>
+              {nextSibling && (
+                <Link
+                  to={`/challenges/${nextSibling.id}`}
+                  className="rounded-xl bg-pine px-5 py-2.5 text-sm font-semibold text-[#04070d] shadow-[0_0_20px_-6px_rgba(0,166,230,0.6)] hover:bg-pine-hover"
+                >
+                  Next question (Q{nextSibling.questionIndex}) →
+                </Link>
+              )}
             </div>
           </section>
         ) : (

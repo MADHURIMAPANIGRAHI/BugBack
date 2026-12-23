@@ -202,6 +202,7 @@ export function FacultyDashboard() {
   const [description, setDescription] = useState('');
   const [allowedBugTypes, setAllowedBugTypes] = useState(DEFAULT_ALLOWED_BUG_TYPES);
   const [allowFallback, setAllowFallback] = useState(true);
+  const [questionCount, setQuestionCount] = useState(1);
   const [createError, setCreateError] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -209,6 +210,7 @@ export function FacultyDashboard() {
   const [editing, setEditing] = useState(null);
   const [editBugTypes, setEditBugTypes] = useState([]);
   const [editFallback, setEditFallback] = useState(true);
+  const [editQuestionCount, setEditQuestionCount] = useState(1);
   const [editError, setEditError] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -284,6 +286,7 @@ export function FacultyDashboard() {
     setDescription('');
     setAllowedBugTypes(DEFAULT_ALLOWED_BUG_TYPES);
     setAllowFallback(true);
+    setQuestionCount(1);
     setCreateError('');
   }
 
@@ -308,6 +311,7 @@ export function FacultyDashboard() {
           description: description.trim(),
           allowedBugTypes,
           allowFallback,
+          questionCount: Math.min(10, Math.max(1, Number(questionCount) || 1)),
         },
       });
       setAssignments((prev) => [data.assignment, ...prev]);
@@ -324,6 +328,7 @@ export function FacultyDashboard() {
     setEditing(assignment);
     setEditBugTypes([...(assignment.allowedBugTypes || [])]);
     setEditFallback(Boolean(assignment.allowFallback));
+    setEditQuestionCount(assignment.questionCount || 1);
     setEditError('');
   }
 
@@ -343,6 +348,7 @@ export function FacultyDashboard() {
         body: {
           allowedBugTypes: editBugTypes,
           allowFallback: editFallback,
+          questionCount: Math.min(10, Math.max(1, Number(editQuestionCount) || 1)),
         },
       });
       setAssignments((prev) =>
@@ -447,9 +453,13 @@ export function FacultyDashboard() {
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-2">
                     <p className="text-xs font-medium text-ink-muted">{kpi.label}</p>
-                    <p className="font-mono text-3xl font-semibold tracking-tight text-ink">
-                      {kpi.value}
-                    </p>
+                    {loading ? (
+                      <div className="skeleton h-9 w-16 rounded-lg" aria-busy="true" />
+                    ) : (
+                      <p className="font-mono text-3xl font-semibold tracking-tight text-ink">
+                        {kpi.value}
+                      </p>
+                    )}
                     <p className="text-xs text-ink-muted">{kpi.sub}</p>
                   </div>
                   <span
@@ -514,14 +524,20 @@ export function FacultyDashboard() {
             )}
 
             {loading ? (
-              <div className="grid gap-4">
+              <div className="grid gap-4" aria-busy="true" aria-label="Loading assignments">
                 {[1, 2, 3].map((n) => (
-                  <div key={n} className={`${GLASS_CARD} h-36 animate-pulse p-5`}>
-                    <div className="h-4 w-1/3 rounded bg-white/[0.07]" />
-                    <div className="mt-3 h-3 w-2/3 rounded bg-white/[0.05]" />
-                    <div className="mt-6 flex gap-2">
-                      <div className="h-6 w-20 rounded-md bg-white/[0.06]" />
-                      <div className="h-6 w-24 rounded-md bg-white/[0.06]" />
+                  <div key={n} className={`${GLASS_CARD} p-5`}>
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1 space-y-2.5">
+                        <div className="skeleton h-5 w-2/5 rounded-md" />
+                        <div className="skeleton h-3.5 w-3/4 rounded-md" />
+                      </div>
+                      <div className="skeleton h-9 w-28 shrink-0 rounded-xl" />
+                    </div>
+                    <div className="mt-5 flex gap-2">
+                      <div className="skeleton h-5 w-16 rounded-md" />
+                      <div className="skeleton h-5 w-20 rounded-md" />
+                      <div className="skeleton h-5 w-14 rounded-md" />
                     </div>
                   </div>
                 ))}
@@ -572,6 +588,10 @@ export function FacultyDashboard() {
                             <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-ink-secondary">
                               {item.studentCount || 0}{' '}
                               {item.studentCount === 1 ? 'student' : 'students'}
+                            </span>
+                            <span className="rounded-md border border-pine-border bg-pine-soft px-2 py-0.5 font-mono text-[11px] text-pine">
+                              {item.questionCount || 1}{' '}
+                              {(item.questionCount || 1) === 1 ? 'question' : 'questions'}
                             </span>
                           </div>
                           {item.description ? (
@@ -766,6 +786,42 @@ export function FacultyDashboard() {
             </div>
 
             <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="asgn-questions" className="text-sm font-medium text-ink">
+                  Questions per challenge
+                </label>
+                <span className="font-mono text-xs text-pine">{questionCount} / 10</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <input
+                  id="asgn-questions"
+                  type="range"
+                  min={1}
+                  max={10}
+                  step={1}
+                  value={questionCount}
+                  onChange={(e) => setQuestionCount(Number(e.target.value))}
+                  className="h-1.5 flex-1 cursor-pointer accent-[#00a6e6]"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  aria-label="Questions per challenge count"
+                  value={questionCount}
+                  onChange={(e) =>
+                    setQuestionCount(Math.min(10, Math.max(1, Number(e.target.value) || 1)))
+                  }
+                  className="w-16 rounded-lg border border-white/[0.12] bg-surface/80 px-2.5 py-1.5 text-center font-mono text-sm text-ink focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine-soft"
+                />
+              </div>
+              <p className="text-xs text-ink-muted">
+                Plants up to {questionCount} unique {questionCount === 1 ? 'bug' : 'bugs'} from each
+                student&apos;s file (capped automatically if the file has fewer eligible spots).
+              </p>
+            </div>
+
+            <div className="space-y-2">
               <span className="block text-sm font-medium text-ink">Allowed bug types</span>
               <BugTypeSelector selected={allowedBugTypes} onChange={setAllowedBugTypes} />
             </div>
@@ -825,6 +881,38 @@ export function FacultyDashboard() {
                 <span>{editError}</span>
               </div>
             )}
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="edit-questions" className="text-sm font-medium text-ink">
+                  Questions per challenge
+                </label>
+                <span className="font-mono text-xs text-pine">{editQuestionCount} / 10</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <input
+                  id="edit-questions"
+                  type="range"
+                  min={1}
+                  max={10}
+                  step={1}
+                  value={editQuestionCount}
+                  onChange={(e) => setEditQuestionCount(Number(e.target.value))}
+                  className="h-1.5 flex-1 cursor-pointer accent-[#00a6e6]"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  aria-label="Edit questions per challenge count"
+                  value={editQuestionCount}
+                  onChange={(e) =>
+                    setEditQuestionCount(Math.min(10, Math.max(1, Number(e.target.value) || 1)))
+                  }
+                  className="w-16 rounded-lg border border-white/[0.12] bg-surface/80 px-2.5 py-1.5 text-center font-mono text-sm text-ink focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine-soft"
+                />
+              </div>
+            </div>
 
             <BugTypeSelector selected={editBugTypes} onChange={setEditBugTypes} />
 

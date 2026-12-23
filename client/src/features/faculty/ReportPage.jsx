@@ -36,7 +36,7 @@ const STATUS_STYLES = {
     className: 'border-pink-border bg-pink-soft text-pink',
   },
   voided: {
-    label: 'Voided',
+    label: 'Cancelled',
     className: 'border-white/[0.14] bg-white/[0.06] text-ink-muted line-through',
   },
   not_attempted: {
@@ -115,9 +115,13 @@ export function ReportPage() {
   const [search, setSearch] = useState('');
   const [copied, setCopied] = useState(false);
 
-  // Void confirmation modal
+  // Cancel attempt confirmation modal
   const [voidTarget, setVoidTarget] = useState(null);
   const [voiding, setVoiding] = useState(false);
+
+  // Allow retake confirmation modal
+  const [retakeTarget, setRetakeTarget] = useState(null);
+  const [retaking, setRetaking] = useState(false);
 
   // Generate challenge modal (with optional faculty preferredType override)
   const [genTarget, setGenTarget] = useState(null);
@@ -179,6 +183,23 @@ export function ReportPage() {
     }
   }
 
+  async function handleConfirmRetake() {
+    if (!retakeTarget?.submission?.id) return;
+    setActionError('');
+    setRetaking(true);
+    try {
+      await apiRequest(`/submissions/${retakeTarget.submission.id}/retake`, {
+        method: 'POST',
+      });
+      setRetakeTarget(null);
+      await loadReport();
+    } catch (err) {
+      setActionError(err.message || 'Could not allow retake.');
+    } finally {
+      setRetaking(false);
+    }
+  }
+
   async function handleGenerateChallenge(e) {
     e.preventDefault();
     if (!genTarget?.submission?.id) return;
@@ -223,13 +244,64 @@ export function ReportPage() {
     );
   }, [rows, report, tab, search]);
 
+  const groupedStudents = useMemo(() => {
+    const map = new Map();
+    visibleRows.forEach((row) => {
+      const sid = row.student.id;
+      if (!map.has(sid)) {
+        map.set(sid, {
+          student: row.student,
+          items: [],
+        });
+      }
+      map.get(sid).items.push(row);
+    });
+
+    return Array.from(map.values()).map(({ student, items }) => {
+      const uploadedItems = items.filter((r) => Boolean(r.submission));
+      const scoredItems = items.filter((r) => r.attempt && r.attempt.status !== 'voided');
+      const avgScore =
+        scoredItems.length > 0
+          ? Math.round(
+              (scoredItems.reduce((sum, r) => sum + r.attempt.score, 0) / scoredItems.length) * 10
+            ) / 10
+          : null;
+      const hasFlagged = items.some((r) => Boolean(r.attempt?.unfairReason));
+      const hasPending = items.some((r) => r.resultStatus === 'not_attempted');
+      const hasNeedsViva = items.some((r) => r.needsViva);
+      const allVoided =
+        items.length > 0 && items.every((r) => r.resultStatus === 'voided');
+
+      const summaryStatus =
+        allVoided
+          ? 'voided'
+          : hasNeedsViva
+            ? items.find((r) => r.needsViva).resultStatus
+            : scoredItems.length > 0
+              ? 'correct'
+              : hasPending
+                ? 'not_attempted'
+                : 'not_attempted';
+
+      return {
+        student,
+        items,
+        uploadCount: uploadedItems.length,
+        scoredCount: scoredItems.length,
+        avgScore,
+        hasFlagged,
+        summaryStatus,
+      };
+    });
+  }, [visibleRows]);
+
   const summary = report?.summary;
   const tabs = [
     { id: 'all', label: 'All students', count: summary?.totalStudents ?? 0 },
     { id: 'needs_viva', label: 'Needs viva', count: summary?.needsVivaCount ?? 0, pink: true },
     { id: 'not_attempted', label: 'Not attempted', count: summary?.notAttemptedCount ?? 0 },
     { id: 'reported', label: 'Reported unfair', count: reportedCount, pink: reportedCount > 0 },
-    { id: 'voided', label: 'Voided', count: summary?.voidedCount ?? 0 },
+    { id: 'voided', label: 'Cancelled', count: summary?.voidedCount ?? 0 },
   ];
 
   return (
@@ -258,7 +330,11 @@ export function ReportPage() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-1">
               <h1 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-                {loading ? 'Loading report...' : report?.assignment?.title || 'Assignment Report'}
+                {loading ? (
+                  <span className="skeleton inline-block h-9 w-64 rounded-xl align-middle" />
+                ) : (
+                  report?.assignment?.title || 'Assignment Report'
+                )}
               </h1>
               <p className="text-sm text-ink-muted">
                 Review scores, planted bug details, flagged unfair reports, and who may need a
@@ -333,35 +409,39 @@ export function ReportPage() {
                 summary?.averageScore !== null && summary?.averageScore !== undefined
                   ? `${summary.averageScore}`
                   : '—',
-              sub: 'Voided excluded',
+              sub: 'Cancelled excluded',
               tone: 'pine',
             },
             {
               label: 'Needs viva',
               value: summary?.needsVivaCount ?? '—',
-              sub: 'Screening signal',
+              sub: 'Wrong, skipped, or timed out',
               tone: (summary?.needsVivaCount ?? 0) > 0 ? 'pink' : 'neutral',
             },
             {
               label: 'Not attempted',
               value: summary?.notAttemptedCount ?? '—',
-              sub: `${summary?.voidedCount ?? 0} voided`,
+              sub: `${summary?.voidedCount ?? 0} cancelled`,
               tone: 'neutral',
             },
           ].map((kpi) => (
             <div key={kpi.label} className={`${GLASS_CARD} p-4 hover:border-white/[0.15]`}>
               <p className="text-xs font-medium text-ink-muted">{kpi.label}</p>
-              <p
-                className={`mt-1.5 font-mono text-2xl font-semibold ${
-                  kpi.tone === 'pink'
-                    ? 'text-pink'
-                    : kpi.tone === 'pine'
-                      ? 'text-pine'
-                      : 'text-ink'
-                }`}
-              >
-                {loading ? '—' : kpi.value}
-              </p>
+              {loading ? (
+                <div className="skeleton mt-2 h-8 w-14 rounded-lg" aria-busy="true" />
+              ) : (
+                <p
+                  className={`mt-1.5 font-mono text-2xl font-semibold ${
+                    kpi.tone === 'pink'
+                      ? 'text-pink'
+                      : kpi.tone === 'pine'
+                        ? 'text-pine'
+                        : 'text-ink'
+                  }`}
+                >
+                  {kpi.value}
+                </p>
+              )}
               {kpi.sub && <p className="mt-1 text-[11px] text-ink-muted">{kpi.sub}</p>}
             </div>
           ))}
@@ -408,9 +488,9 @@ export function ReportPage() {
         {/* Report Table */}
         <section className={`${GLASS_CARD} overflow-hidden`}>
           {loading ? (
-            <div className="space-y-3 p-6">
+            <div className="space-y-3 p-6" aria-busy="true" aria-label="Loading report">
               {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="h-12 animate-pulse rounded-xl bg-white/[0.04]" />
+                <div key={n} className="skeleton h-14 rounded-xl" />
               ))}
             </div>
           ) : visibleRows.length === 0 ? (
@@ -429,109 +509,69 @@ export function ReportPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[720px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-white/[0.08] bg-white/[0.02] font-mono text-[11px] uppercase tracking-wider text-ink-muted">
                     <th className="px-5 py-3.5 font-medium">Student</th>
-                    <th className="px-4 py-3.5 font-medium">Submission</th>
-                    <th className="px-4 py-3.5 font-medium">Planted bug</th>
+                    <th className="px-4 py-3.5 font-medium">Submissions</th>
                     <th className="px-4 py-3.5 font-medium">Status</th>
-                    <th className="px-4 py-3.5 font-medium">Score</th>
-                    <th className="px-5 py-3.5 text-right font-medium">Actions</th>
+                    <th className="px-4 py-3.5 font-medium">Avg score</th>
+                    <th className="px-5 py-3.5 text-right font-medium">Details</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.06]">
-                  {visibleRows.map((row) => {
-                    const ch = row.challenge;
-                    const at = row.attempt;
-                    const bugMeta = ch?.bugType ? BUG_TYPES[ch.bugType] : null;
-                    const hasReport = Boolean(at?.unfairReason);
-                    const isExpanded = expandedRow === row.student.id;
-
+                  {groupedStudents.map((group) => {
+                    const isOpen = expandedRow === group.student.id;
                     return (
-                      <Fragment key={row.student.id}>
-                        <tr className="transition-colors hover:bg-white/[0.025]">
-                          <td className="px-5 py-3.5">
-                            <div className="font-medium text-ink">{row.student.name}</div>
-                            <div className="text-xs text-ink-muted">{row.student.email}</div>
+                      <Fragment key={group.student.id}>
+                        <tr
+                          onClick={() => setExpandedRow(isOpen ? null : group.student.id)}
+                          className={`cursor-pointer transition-colors ${
+                            isOpen ? 'bg-white/[0.04]' : 'hover:bg-white/[0.025]'
+                          }`}
+                        >
+                          <td className="px-5 py-4">
+                            <div className="font-medium text-ink">{group.student.name}</div>
+                            <div className="text-xs text-ink-muted">{group.student.email}</div>
                           </td>
 
-                          <td className="px-4 py-3.5">
-                            {row.submission ? (
-                              <div className="space-y-0.5">
-                                <div className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-secondary">
-                                  <FileCodeIcon className="h-3.5 w-3.5 text-pine" />
-                                  {row.submission.fileName}
-                                </div>
-                                {ch?.functionName && (
-                                  <div className="font-mono text-[11px] text-ink-muted">
-                                    {ch.functionName}()
-                                  </div>
-                                )}
-                              </div>
+                          <td className="px-4 py-4">
+                            {group.uploadCount > 0 ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 font-mono text-xs text-ink-secondary">
+                                <FileCodeIcon className="h-3.5 w-3.5 text-pine" />
+                                {group.uploadCount}{' '}
+                                {group.uploadCount === 1 ? 'submission' : 'submissions'}
+                              </span>
                             ) : (
                               <span className="text-xs text-ink-muted">No upload yet</span>
                             )}
                           </td>
 
-                          <td className="px-4 py-3.5">
-                            {ch ? (
-                              <div className="space-y-1">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span
-                                    className={`rounded border px-1.5 py-0.5 font-mono text-[11px] ${
-                                      bugMeta?.group === 'Bug0'
-                                        ? 'border-pink-border bg-pink-soft text-pink'
-                                        : 'border-pine-border bg-pine-soft text-pine'
-                                    }`}
-                                  >
-                                    {bugMeta?.shortLabel || ch.bugType}
-                                  </span>
-                                  {ch.usedFallback && (
-                                    <span className="rounded border border-white/[0.12] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
-                                      fallback
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="font-mono text-[11px] text-ink-muted">
-                                  line {ch.answerLine}
-                                </div>
-                              </div>
-                            ) : (
-                              <span className="text-xs text-ink-muted">—</span>
-                            )}
-                          </td>
-
-                          <td className="px-4 py-3.5">
+                          <td className="px-4 py-4">
                             <div className="flex flex-wrap items-center gap-2">
-                              <StatusBadge status={row.resultStatus} />
-                              {hasReport && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setExpandedRow(isExpanded ? null : row.student.id)
-                                  }
-                                  title="View student's unfair-bug report"
-                                  className="inline-flex items-center gap-1 rounded border border-pink-border bg-pink-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-pink hover:brightness-110"
-                                >
+                              <StatusBadge status={group.summaryStatus} />
+                              {group.hasFlagged && (
+                                <span className="inline-flex items-center gap-1 rounded border border-pink-border bg-pink-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-pink">
                                   <FlagIcon className="h-3 w-3" />
                                   Flagged
-                                </button>
+                                </span>
                               )}
                             </div>
                           </td>
 
-                          <td className="px-4 py-3.5">
-                            {at && at.status !== 'voided' ? (
+                          <td className="px-4 py-4">
+                            {group.avgScore !== null ? (
                               <div className="flex items-center gap-2.5">
-                                <span className="w-8 font-mono text-sm font-semibold text-ink">
-                                  {at.score}
+                                <span className="w-10 font-mono text-sm font-semibold text-ink">
+                                  {group.avgScore}
                                 </span>
-                                <div className="h-1.5 w-16 overflow-hidden rounded-full bg-white/[0.08]">
+                                <div className="h-1.5 w-20 overflow-hidden rounded-full bg-white/[0.08]">
                                   <div
-                                    style={{ width: `${Math.min(100, Math.max(0, at.score))}%` }}
+                                    style={{
+                                      width: `${Math.min(100, Math.max(0, group.avgScore))}%`,
+                                    }}
                                     className={`h-full rounded-full ${
-                                      at.score >= 70 ? 'bg-pine' : 'bg-pink'
+                                      group.avgScore >= 70 ? 'bg-pine' : 'bg-pink'
                                     }`}
                                   />
                                 </div>
@@ -541,47 +581,148 @@ export function ReportPage() {
                             )}
                           </td>
 
-                          <td className="px-5 py-3.5 text-right">
-                            <div className="inline-flex items-center gap-2">
-                              {row.submission && !ch && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setGenTarget(row);
-                                    setPreferredType('');
-                                  }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-pine-border bg-pine-soft px-2.5 py-1 text-xs font-medium text-pine transition-colors hover:bg-pine hover:text-[#04070d]"
-                                >
-                                  <SlidersIcon className="h-3.5 w-3.5" />
-                                  Pick bug
-                                </button>
-                              )}
-                              {at && at.status !== 'voided' && (
-                                <button
-                                  type="button"
-                                  onClick={() => setVoidTarget(row)}
-                                  className="rounded-lg border border-white/[0.1] bg-white/[0.03] px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-pink/50 hover:text-pink"
-                                >
-                                  Void
-                                </button>
-                              )}
-                            </div>
+                          <td className="px-5 py-4 text-right">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setExpandedRow(isOpen ? null : group.student.id);
+                              }}
+                              aria-expanded={isOpen}
+                              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
+                                isOpen
+                                  ? 'border-pine/60 bg-pine/15 text-pine'
+                                  : 'border-white/[0.1] bg-white/[0.03] text-ink-secondary hover:border-pine/50 hover:text-pine'
+                              }`}
+                            >
+                              {isOpen
+                                ? 'Hide attempts'
+                                : group.uploadCount > 0
+                                  ? `View ${group.uploadCount} ${
+                                      group.uploadCount === 1 ? 'attempt' : 'attempts'
+                                    }`
+                                  : 'Details'}
+                              <span
+                                className={`inline-block transition-transform duration-200 ${
+                                  isOpen ? 'rotate-180' : ''
+                                }`}
+                              >
+                                ▾
+                              </span>
+                            </button>
                           </td>
                         </tr>
 
-                        {hasReport && isExpanded && (
-                          <tr className="bg-pink/[0.04]">
-                            <td colSpan={6} className="px-5 py-3">
-                              <div className="flex flex-wrap items-start justify-between gap-2 text-xs">
-                                <div className="space-y-1">
-                                  <span className="font-semibold text-pink">
-                                    Student unfair-bug report:
-                                  </span>
-                                  <p className="text-ink-secondary">{at.unfairReason}</p>
-                                </div>
-                                <span className="font-mono text-[11px] text-ink-muted">
-                                  Reported {formatDateTime(at.reportedAt)}
-                                </span>
+                        {isOpen && (
+                          <tr className="bg-[#070a10]/90">
+                            <td colSpan={5} className="px-5 py-4">
+                              <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]">
+                                {group.items.every((item) => !item.submission) ? (
+                                  <p className="px-4 py-5 text-center text-xs text-ink-muted">
+                                    This student has joined the class but has not uploaded any{' '}
+                                    <span className="font-mono">.js</span> file yet.
+                                  </p>
+                                ) : (
+                                  <div className="divide-y divide-white/[0.06]">
+                                    {group.items.map((row) => {
+                                      const ch = row.challenge;
+                                      const at = row.attempt;
+                                      const bugMeta = ch?.bugType ? BUG_TYPES[ch.bugType] : null;
+                                      return (
+                                        <div
+                                          key={`${row.student.id}-${row.submission?.id || 'none'}`}
+                                          className="space-y-2 px-4 py-3.5"
+                                        >
+                                          <div className="flex flex-wrap items-center justify-between gap-3">
+                                            <div className="flex min-w-0 flex-wrap items-center gap-3">
+                                              <div className="flex items-center gap-1.5 font-mono text-xs text-ink">
+                                                <FileCodeIcon className="h-3.5 w-3.5 shrink-0 text-pine" />
+                                                <span className="truncate">
+                                                  {row.submission?.fileName || 'No file'}
+                                                </span>
+                                              </div>
+                                              {ch?.functionName && (
+                                                <span className="font-mono text-[11px] text-ink-muted">
+                                                  {ch.functionName}()
+                                                  {(row.questionCount || 1) > 1 &&
+                                                    ` · ${row.completedCount || 0}/${row.questionCount} Qs`}
+                                                </span>
+                                              )}
+                                              {ch && (
+                                                <span
+                                                  className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+                                                    bugMeta?.group === 'Bug0'
+                                                      ? 'border-pink-border bg-pink-soft text-pink'
+                                                      : 'border-pine-border bg-pine-soft text-pine'
+                                                  }`}
+                                                >
+                                                  {bugMeta?.shortLabel || ch.bugType} · line{' '}
+                                                  {ch.answerLine}
+                                                </span>
+                                              )}
+                                              <StatusBadge status={row.resultStatus} />
+                                              <span className="font-mono text-xs font-semibold text-ink">
+                                                {at && at.status !== 'voided'
+                                                  ? `${at.score} / 100`
+                                                  : '—'}
+                                              </span>
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center gap-2">
+                                              {row.submission && !ch && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setGenTarget(row);
+                                                    setPreferredType('');
+                                                  }}
+                                                  className="inline-flex items-center gap-1 rounded-lg border border-pine-border bg-pine-soft px-2.5 py-1 text-xs font-medium text-pine transition-colors hover:bg-pine hover:text-[#04070d]"
+                                                >
+                                                  <SlidersIcon className="h-3.5 w-3.5" />
+                                                  Pick bug
+                                                </button>
+                                              )}
+                                              {at && at.status !== 'voided' && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setVoidTarget(row)}
+                                                  title="Cancel this attempt so it does not count toward class average or needs-viva"
+                                                  className="rounded-lg border border-white/[0.1] bg-white/[0.03] px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-pink/50 hover:text-pink"
+                                                >
+                                                  Cancel attempt
+                                                </button>
+                                              )}
+                                              {row.submission && ch && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setRetakeTarget(row)}
+                                                  title="Reset this student's challenge so they can take a fresh test without re-uploading"
+                                                  className="rounded-lg border border-pine-border bg-pine-soft px-2.5 py-1 text-xs font-medium text-pine transition-colors hover:bg-pine hover:text-[#04070d]"
+                                                >
+                                                  Allow retake
+                                                </button>
+                                              )}
+                                            </div>
+                                          </div>
+
+                                          {at?.unfairReason && (
+                                            <div className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-pink-border bg-pink-soft px-3 py-2 text-xs">
+                                              <p className="text-ink-secondary">
+                                                <span className="font-semibold text-pink">
+                                                  Flagged unfair:{' '}
+                                                </span>
+                                                {at.unfairReason}
+                                              </p>
+                                              <span className="font-mono text-[10px] text-ink-muted">
+                                                {formatDateTime(at.reportedAt)}
+                                              </span>
+                                            </div>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -596,17 +737,17 @@ export function ReportPage() {
         </section>
       </div>
 
-      {/* Void confirmation modal */}
+      {/* Cancel attempt confirmation modal */}
       {voidTarget && (
         <ModalShell
-          title="Void this attempt?"
+          title="Cancel this attempt?"
           subtitle={`${voidTarget.student.name} — ${voidTarget.submission?.fileName || 'Submission'}`}
           onClose={() => setVoidTarget(null)}
         >
           <div className="space-y-5">
             <p className="text-sm leading-relaxed text-ink-secondary">
-              Voiding marks this attempt as <span className="font-mono text-ink">voided</span> and
-              excludes it from both the class average and the needs-viva list.
+              Cancelling marks this attempt as <span className="font-mono text-ink">cancelled</span>{' '}
+              and excludes it from both the class average and the needs-viva list.
             </p>
             {voidTarget.attempt?.unfairReason && (
               <div className="rounded-xl border border-pink-border bg-pink-soft p-3 text-xs text-ink-secondary">
@@ -620,7 +761,7 @@ export function ReportPage() {
                 onClick={() => setVoidTarget(null)}
                 className="rounded-xl border border-white/[0.1] px-4 py-2 text-sm text-ink-secondary hover:text-ink"
               >
-                Cancel
+                Keep
               </button>
               <button
                 type="button"
@@ -628,7 +769,41 @@ export function ReportPage() {
                 onClick={handleConfirmVoid}
                 className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
               >
-                {voiding ? 'Voiding...' : 'Confirm void'}
+                {voiding ? 'Cancelling...' : 'Confirm cancel'}
+              </button>
+            </div>
+          </div>
+        </ModalShell>
+      )}
+
+      {/* Allow retake confirmation modal */}
+      {retakeTarget && (
+        <ModalShell
+          title="Allow this student to retake?"
+          subtitle={`${retakeTarget.student.name} — ${retakeTarget.submission?.fileName || 'Submission'}`}
+          onClose={() => setRetakeTarget(null)}
+        >
+          <div className="space-y-5">
+            <p className="text-sm leading-relaxed text-ink-secondary">
+              This clears the student&apos;s previous challenge and score for this file so they can
+              start a brand-new timed attempt right from their dashboard — no new room or re-upload
+              needed.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRetakeTarget(null)}
+                className="rounded-xl border border-white/[0.1] px-4 py-2 text-sm text-ink-secondary hover:text-ink"
+              >
+                Keep score
+              </button>
+              <button
+                type="button"
+                disabled={retaking}
+                onClick={handleConfirmRetake}
+                className="rounded-xl bg-pine px-4 py-2 text-sm font-semibold text-[#04070d] hover:bg-pine-hover disabled:opacity-60"
+              >
+                {retaking ? 'Resetting...' : 'Allow retake'}
               </button>
             </div>
           </div>
