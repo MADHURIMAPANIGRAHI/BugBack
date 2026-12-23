@@ -79,15 +79,15 @@ Students can submit code they cannot fully explain. A viva can reveal this, but 
 
 | Feature | What it does | Status |
 |---|---|---|
-| Accounts and roles | Separate faculty and student access | Planned |
-| Join codes | Students join an assignment | Planned |
-| Safe upload | One `.js` file with type, size and syntax checks | Planned |
-| Bug planting | Plant one bug by type (5 Bug0-inspired + 5 classic college-level JS bugs) | Planned |
-| Faculty bug-type selector | Faculty choose allowed/preferred bug type per assignment or student (`syntax` highlighted) | Planned |
-| Timed attempt | 3 minutes, one submission, checked on the server | Planned |
-| Automatic grading | 70 points for the line, 30 for the bug type | Planned |
-| Faculty report | Scores and a needs-viva list | Planned |
-| Fairness controls | Skip, report an unfair bug, void an attempt | Planned |
+| Accounts and roles | Separate faculty and student access | Done |
+| Join codes | Students join an assignment | Done |
+| Safe upload | One `.js` file with type, size and syntax checks | Done |
+| Bug planting | Plant one bug by type (5 Bug0-inspired + 5 classic college-level JS bugs) | Done |
+| Faculty bug-type selector | Faculty choose allowed/preferred bug type per assignment or student (`syntax` highlighted) | Done |
+| Timed attempt | 3 minutes, one submission, checked on the server | Done |
+| Automatic grading | 70 points for the line, 30 for the bug type | Done |
+| Faculty report | Scores and a needs-viva list | Done |
+| Fairness controls | Skip, report an unfair bug, void an attempt | Done |
 
 ---
 
@@ -117,7 +117,7 @@ Details: [product requirements](PRD.md) · [API reference](docs/API.md) · [desi
 
 | Layer | Choice | Why |
 |---|---|---|
-| Frontend | React.js | Reusable components for student and faculty screens |
+| Frontend | React.js, Tailwind CSS v4 | Reusable glassmorphic UI components for student and faculty screens |
 | Backend | Node.js, Express.js | One language across the app |
 | Database | MongoDB | Flexible documents for submissions and challenges |
 | Parsing | `@babel/parser` | Finds functions and operators reliably |

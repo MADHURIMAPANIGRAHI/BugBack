@@ -1,0 +1,250 @@
+# BugBack API Reference
+
+Base URL (local dev): `http://localhost:5000/api` (proxied from Vite client via `/api`).
+
+All protected routes require:
+
+```http
+Authorization: Bearer <jwt_token>
+```
+
+Errors follow a consistent JSON shape:
+
+```json
+{
+  "code": "ERROR_CODE",
+  "message": "Human-readable description",
+  "details": null
+}
+```
+
+---
+
+## Health
+
+### `GET /api/health`
+Public health check.
+
+**Response `200`:**
+```json
+{ "status": "ok" }
+```
+
+---
+
+## Auth
+
+### `POST /api/auth/register`
+Creates a `student` or `faculty` account and returns a signed JWT.
+
+**Body:**
+```json
+{
+  "name": "Madhurima Panigrahi",
+  "email": "madhurima@college.edu",
+  "password": "password123",
+  "role": "student"
+}
+```
+- `password`: minimum 8 characters.
+- `role`: `"student"` or `"faculty"`.
+
+**Response `201`:** `{ token, user: { id, name, email, role } }`  
+**Errors:** `400 VALIDATION_ERROR`, `409 EMAIL_EXISTS`
+
+### `POST /api/auth/login`
+Authenticates an existing user.
+
+**Body:** `{ email, password }`  
+**Response `200`:** `{ token, user: { id, name, email, role } }`  
+**Errors:** `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`
+
+### `GET /api/auth/me`
+Returns the authenticated user profile.
+
+**Response `200`:** `{ user: { id, name, email, role } }`  
+**Errors:** `401 UNAUTHORIZED`, `401 INVALID_TOKEN`
+
+---
+
+## Assignments
+
+### `POST /api/assignments` *(faculty only)*
+Creates an assignment and generates a unique 8-character `joinCode`.
+
+**Body:**
+```json
+{
+  "title": "DSA Lab 3",
+  "description": "Arrays and loops",
+  "allowedBugTypes": ["syntax", "logical", "loop_bug"],
+  "allowFallback": true
+}
+```
+**Response `201`:** `{ assignment: { id, facultyId, title, description, joinCode, allowedBugTypes, allowFallback, studentCount, createdAt } }`
+
+### `GET /api/assignments`
+- **Faculty:** lists assignments they created (includes `joinCode`, `allowedBugTypes`, `allowFallback`, `studentCount`).
+- **Student:** lists assignments they joined (omits `joinCode`, `allowedBugTypes`, `allowFallback`, `studentCount`).
+
+**Response `200`:** `{ assignments: [...] }`
+
+### `PATCH /api/assignments/:id/bug-types` *(faculty owner only)*
+Updates `allowedBugTypes` and optionally `allowFallback`.
+
+**Body:** `{ allowedBugTypes: [...], allowFallback?: boolean }`  
+**Response `200`:** `{ assignment }`  
+**Errors:** `403 FORBIDDEN`, `404 NOT_FOUND`
+
+### `POST /api/assignments/join` *(student only)*
+Joins an assignment using its `joinCode` (`$addToSet` prevents duplicates).
+
+**Body:** `{ joinCode: "AB12CD34" }`  
+**Response `200`:** `{ assignment: { id, title, description, createdAt } }`  
+**Errors:** `404 INVALID_JOIN_CODE`
+
+---
+
+## Submissions
+
+### `POST /api/assignments/:id/submissions` *(enrolled student only)*
+Uploads a single `.js` file via `multipart/form-data` under field name `file` (max 200 KB, stored in memory, never executed). Validates UTF-8 content, Babel syntax, and at least one block-bodied function.
+
+**Response `201`:**
+```json
+{
+  "submission": {
+    "id": "...",
+    "assignmentId": "...",
+    "fileName": "solution.js",
+    "functionCount": 3,
+    "createdAt": "..."
+  }
+}
+```
+**Errors:** `400 FILE_REQUIRED`, `400 INVALID_FILE_TYPE`, `400 FILE_TOO_LARGE`, `400 SYNTAX_ERROR`, `400 NO_ELIGIBLE_FUNCTION`, `403 FORBIDDEN`
+
+### `GET /api/assignments/:id/submissions/me` *(enrolled student only)*
+Lists the student's own submissions for an assignment along with challenge & attempt metadata (never includes `answerLine` or `answerType`).
+
+**Response `200`:**
+```json
+{
+  "submissions": [
+    {
+      "id": "...",
+      "fileName": "solution.js",
+      "createdAt": "...",
+      "challengeId": "...",
+      "challengeStarted": false,
+      "expiresAt": null,
+      "attempt": null
+    }
+  ]
+}
+```
+
+---
+
+## Challenges
+
+### `POST /api/submissions/:id/challenges` *(student owner or faculty owner)*
+Generates a deterministic AST-mutated challenge for a submission. If one already exists, returns the existing challenge without re-rolling.
+
+- **Faculty owner only:** may pass `{ preferredType: "<bug_type_key>" }` to target a specific bug type.
+- **Student response** never includes `answerLine`, `answerType`, `requestedType`, or `usedFallback`.
+
+**Response `201` (or `200` if existing):** `{ challenge: { id, submissionId, assignmentId, functionName, startLine, endLine, startedAt, expiresAt } }`  
+**Errors:** `400 NO_ELIGIBLE_MUTATION`, `403 FORBIDDEN`, `404 NOT_FOUND`
+
+### `POST /api/challenges/:id/start` *(student owner only)*
+Atomically starts the 180-second timer (`startedAt` + `expiresAt`) using conditional `findOneAndUpdate`. Calling again never resets or extends `expiresAt`.
+
+**Response `200`:**
+```json
+{
+  "challenge": {
+    "id": "...",
+    "functionName": "sumScores",
+    "mutatedFunction": "...",
+    "startLine": 12,
+    "endLine": 25,
+    "startedAt": "...",
+    "expiresAt": "...",
+    "durationSeconds": 180,
+    "serverNow": "..."
+  },
+  "attempt": null
+}
+```
+
+---
+
+## Attempts & Fairness Controls
+
+### `POST /api/challenges/:id/attempts` *(student owner only)*
+Grades and locks a single attempt per challenge (enforced by a unique DB index on `challengeId`).
+
+**Body (answer):** `{ skip: false, chosenLine: 19, chosenType: "unit_boundary" }`  
+**Body (skip):** `{ skip: true }`
+
+**Scoring:**
+- Line match: **70 points**
+- Bug type match: **30 points**
+- Skip or timeout: **0 points**
+
+**Response `201`:**
+```json
+{
+  "attempt": {
+    "id": "...",
+    "challengeId": "...",
+    "chosenLine": 19,
+    "chosenType": "unit_boundary",
+    "status": "correct",
+    "score": 100,
+    "lineCorrect": true,
+    "typeCorrect": true,
+    "submittedAt": "..."
+  }
+}
+```
+**Errors:** `400 CHALLENGE_NOT_STARTED`, `400 TIME_EXPIRED` (also persists `timed_out` with score `0`), `409 ALREADY_SUBMITTED`
+
+### `POST /api/attempts/:id/report` *(student owner only)*
+Flags an attempt as unfair or ambiguous for faculty review.
+
+**Body:** `{ reason: "Short explanation (5–500 chars)" }`  
+**Response `200`:** `{ attempt: { id, status, unfairReason, reportedAt } }`  
+**Errors:** `400 ALREADY_VOIDED`, `403 FORBIDDEN`
+
+### `PATCH /api/attempts/:id/void` *(faculty owner only)*
+Marks an attempt as `voided`, excluding it from `averageScore` and `needsViva`.
+
+**Response `200`:** `{ attempt: { id, status, voidedAt, voidedBy } }`
+
+---
+
+## Faculty Report
+
+### `GET /api/assignments/:id/report` *(faculty owner only)*
+Returns assignment summary metrics, student rows (with planted `bugType`, `answerLine`, `requestedType`, `usedFallback`), `needsViva`, `notAttempted`, and `voided` lists. Queries are batched (`$in` + `Map`).
+
+**Response `200`:**
+```json
+{
+  "assignment": { "id": "...", "title": "...", "joinCode": "...", "allowedBugTypes": [...], "allowFallback": true },
+  "summary": {
+    "totalStudents": 12,
+    "attemptedCount": 10,
+    "needsVivaCount": 3,
+    "notAttemptedCount": 1,
+    "voidedCount": 1,
+    "averageScore": 73.0
+  },
+  "rows": [...],
+  "needsViva": [...],
+  "notAttempted": [...],
+  "voided": [...]
+}
+```
