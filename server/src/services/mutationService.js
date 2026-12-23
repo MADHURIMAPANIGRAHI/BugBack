@@ -423,15 +423,26 @@ function collectCandidatesForType(source, fnInfo, bugType) {
   return [];
 }
 
+function shuffle(list) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 function createMutation(source, { preferredType = null, allowedTypes = DEFAULT_ALLOWED_BUG_TYPES, allowFallback = true } = {}) {
   const { functions } = extractFunctions(source);
   if (functions.length === 0) {
     return { ok: false, errorCode: 'NO_ELIGIBLE_FUNCTION', message: 'No eligible function found in uploaded file' };
   }
 
-  const primaryList = preferredType ? [preferredType] : allowedTypes;
+  // Shuffle allowedTypes so every eligible category gets picked randomly instead of always favoring the first item ('syntax')
+  const shuffledAllowed = shuffle(allowedTypes);
+  const primaryList = preferredType ? [preferredType] : shuffledAllowed;
   const searchOrder = allowFallback
-    ? [...new Set([...primaryList, ...allowedTypes])]
+    ? [...new Set([...primaryList, ...shuffledAllowed])]
     : [...new Set(primaryList)];
 
   for (let i = 0; i < searchOrder.length; i += 1) {

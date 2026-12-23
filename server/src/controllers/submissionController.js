@@ -81,34 +81,65 @@ const listMySubmissions = asyncHandler(async (req, res) => {
     .sort({ createdAt: -1 });
 
   const submissionIds = submissions.map((s) => s._id);
-  const challenges = await Challenge.find({ submissionId: { $in: submissionIds } }).select(
-    'submissionId startedAt expiresAt'
-  );
+  const challenges = await Challenge.find({ submissionId: { $in: submissionIds } })
+    .select('submissionId questionIndex totalQuestions startedAt expiresAt')
+    .sort({ questionIndex: 1 });
   const challengeIds = challenges.map((c) => c._id);
   const attempts = await Attempt.find({ challengeId: { $in: challengeIds } }).select(
     'challengeId status score submittedAt unfairReason'
   );
 
-  const challengeBySub = new Map(challenges.map((c) => [c.submissionId.toString(), c]));
+  const challengesBySub = new Map();
+  challenges.forEach((c) => {
+    const key = c.submissionId.toString();
+    if (!challengesBySub.has(key)) challengesBySub.set(key, []);
+    challengesBySub.get(key).push(c);
+  });
   const attemptByChallenge = new Map(attempts.map((a) => [a.challengeId.toString(), a]));
 
   const items = submissions.map((s) => {
-    const ch = challengeBySub.get(s._id.toString());
-    const at = ch ? attemptByChallenge.get(ch._id.toString()) : null;
+    const chList = challengesBySub.get(s._id.toString()) || [];
+    const gradedAttempts = chList
+      .map((c) => attemptByChallenge.get(c._id.toString()))
+      .filter(Boolean);
+    const activeGraded = gradedAttempts.filter((a) => a.status !== 'voided');
+    const nextOpen = chList.find((c) => !attemptByChallenge.has(c._id.toString())) || chList[0] || null;
+    const allCompleted = chList.length > 0 && gradedAttempts.length === chList.length;
+    const avgScore =
+      activeGraded.length > 0
+        ? Math.round(activeGraded.reduce((sum, a) => sum + a.score, 0) / activeGraded.length)
+        : null;
+
+    const primaryAttempt =
+      allCompleted && gradedAttempts.length === 1
+        ? gradedAttempts[0]
+        : allCompleted
+          ? {
+              _id: gradedAttempts[0]._id,
+              status: avgScore !== null && avgScore >= 70 ? 'correct' : 'wrong',
+              score: avgScore !== null ? avgScore : 0,
+              submittedAt: gradedAttempts[gradedAttempts.length - 1].submittedAt,
+              unfairReason: gradedAttempts.some((a) => Boolean(a.unfairReason)) ? 'yes' : null,
+            }
+          : null;
+
     return {
       id: s._id.toString(),
       fileName: s.fileName,
       createdAt: s.createdAt,
-      challengeId: ch ? ch._id.toString() : null,
-      challengeStarted: Boolean(ch && ch.startedAt),
-      expiresAt: ch ? ch.expiresAt : null,
-      attempt: at
+      challengeId: nextOpen ? nextOpen._id.toString() : null,
+      challengeStarted: chList.some((c) => Boolean(c.startedAt)),
+      questionCount: chList.length || assignment.questionCount || 1,
+      completedCount: gradedAttempts.length,
+      averageScore: avgScore,
+      expiresAt: nextOpen ? nextOpen.expiresAt : null,
+      attempt: primaryAttempt
         ? {
-            id: at._id.toString(),
-            status: at.status,
-            score: at.score,
-            submittedAt: at.submittedAt,
-            reported: Boolean(at.unfairReason),
+            id: primaryAttempt._id.toString(),
+            status: primaryAttempt.status,
+            score: primaryAttempt.score,
+            submittedAt: primaryAttempt.submittedAt,
+            reported: Boolean(primaryAttempt.unfairReason),
           }
         : null,
     };

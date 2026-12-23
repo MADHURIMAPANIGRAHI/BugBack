@@ -7,7 +7,19 @@ const challengeSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Submission',
       required: true,
-      unique: true,
+      index: true,
+    },
+    questionIndex: {
+      type: Number,
+      default: 1,
+      min: 1,
+      max: 10,
+    },
+    totalQuestions: {
+      type: Number,
+      default: 1,
+      min: 1,
+      max: 10,
     },
     assignmentId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -70,5 +82,7 @@ const challengeSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+challengeSchema.index({ submissionId: 1, questionIndex: 1 }, { unique: true });
 
 module.exports = mongoose.model('Challenge', challengeSchema);

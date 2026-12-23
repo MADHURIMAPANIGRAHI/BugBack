@@ -25,22 +25,30 @@ const getAssignmentReport = asyncHandler(async (req, res) => {
     .sort({ createdAt: -1 });
 
   // Faculty report can see answerType/answerLine after challenges are generated
-  const challenges = await Challenge.find({ assignmentId: assignment._id }).select(
-    'submissionId studentId functionName requestedType usedFallback startedAt expiresAt +answerType +answerLine'
-  );
+  const challenges = await Challenge.find({ assignmentId: assignment._id })
+    .select(
+      'submissionId studentId questionIndex totalQuestions functionName requestedType usedFallback startedAt expiresAt +answerType +answerLine'
+    )
+    .sort({ questionIndex: 1 });
 
   const attempts = await Attempt.find({ assignmentId: assignment._id }).select(
     'challengeId studentId chosenLine chosenType status score submittedAt unfairReason reportedAt voidedAt'
   );
 
-  // Pick latest submission per student
-  const latestSubByStudent = new Map();
+  // Group all submissions per student so teachers see every file & score (matches student dashboard)
+  const subsByStudent = new Map();
   submissions.forEach((s) => {
     const key = s.studentId.toString();
-    if (!latestSubByStudent.has(key)) latestSubByStudent.set(key, s);
+    if (!subsByStudent.has(key)) subsByStudent.set(key, []);
+    subsByStudent.get(key).push(s);
   });
 
-  const challengeBySub = new Map(challenges.map((c) => [c.submissionId.toString(), c]));
+  const challengesBySub = new Map();
+  challenges.forEach((c) => {
+    const key = c.submissionId.toString();
+    if (!challengesBySub.has(key)) challengesBySub.set(key, []);
+    challengesBySub.get(key).push(c);
+  });
   const attemptByChallenge = new Map(attempts.map((a) => [a.challengeId.toString(), a]));
 
   const rows = [];
@@ -50,65 +58,95 @@ const getAssignmentReport = asyncHandler(async (req, res) => {
   const scoredValues = [];
 
   students.forEach((student) => {
-    const sub = latestSubByStudent.get(student._id.toString()) || null;
-    const ch = sub ? challengeBySub.get(sub._id.toString()) || null : null;
-    const at = ch ? attemptByChallenge.get(ch._id.toString()) || null : null;
+    const studentSubs = subsByStudent.get(student._id.toString()) || [null];
 
-    const row = {
-      student: {
-        id: student._id.toString(),
-        name: student.name,
-        email: student.email,
-      },
-      submission: sub
-        ? {
-            id: sub._id.toString(),
-            fileName: sub.fileName,
-            createdAt: sub.createdAt,
-          }
-        : null,
-      challenge: ch
-        ? {
-            id: ch._id.toString(),
-            functionName: ch.functionName,
-            bugType: ch.answerType,
-            answerLine: ch.answerLine,
-            requestedType: ch.requestedType,
-            usedFallback: ch.usedFallback,
-            startedAt: ch.startedAt,
-            expiresAt: ch.expiresAt,
-          }
-        : null,
-      attempt: at
-        ? {
-            id: at._id.toString(),
-            chosenLine: at.chosenLine,
-            chosenType: at.chosenType,
-            status: at.status,
-            score: at.score,
-            submittedAt: at.submittedAt,
-            unfairReason: at.unfairReason,
-            reportedAt: at.reportedAt,
-            voidedAt: at.voidedAt,
-          }
-        : null,
-      resultStatus: at ? at.status : 'not_attempted',
-      needsViva: at ? isNeedsViva(at.status) : false,
-    };
+    studentSubs.forEach((sub) => {
+      const chList = sub ? challengesBySub.get(sub._id.toString()) || [] : [];
+      const ch = chList[0] || null;
+      const atList = chList
+        .map((item) => attemptByChallenge.get(item._id.toString()))
+        .filter(Boolean);
+      const at = atList[0] || null;
 
-    rows.push(row);
+      const activeAttempts = atList.filter((a) => a.status !== 'voided');
+      const allVoided = atList.length > 0 && activeAttempts.length === 0;
+      const avgStudentScore =
+        activeAttempts.length > 0
+          ? Math.round(
+              (activeAttempts.reduce((sum, a) => sum + a.score, 0) / activeAttempts.length) * 10
+            ) / 10
+          : null;
+      const reportedAttempt = atList.find((a) => Boolean(a.unfairReason)) || null;
+      const effectiveStatus =
+        atList.length === 0
+          ? 'not_attempted'
+          : allVoided
+            ? 'voided'
+            : atList.length === 1
+              ? at.status
+              : activeAttempts.some((a) => isNeedsViva(a.status))
+                ? activeAttempts.find((a) => isNeedsViva(a.status)).status
+                : 'correct';
 
-    if (!at) {
-      notAttempted.push(row);
-    } else if (at.status === 'voided') {
-      // Excluded from averageScore and needsViva per PRD
-      voided.push(row);
-    } else {
-      scoredValues.push(at.score);
-      if (isNeedsViva(at.status)) {
-        needsViva.push(row);
+      const row = {
+        student: {
+          id: student._id.toString(),
+          name: student.name,
+          email: student.email,
+        },
+        submission: sub
+          ? {
+              id: sub._id.toString(),
+              fileName: sub.fileName,
+              createdAt: sub.createdAt,
+            }
+          : null,
+        questionCount: chList.length || assignment.questionCount || 1,
+        completedCount: atList.length,
+        challenge: ch
+          ? {
+              id: ch._id.toString(),
+              functionName: ch.functionName,
+              bugType: ch.answerType,
+              answerLine: ch.answerLine,
+              requestedType: ch.requestedType,
+              usedFallback: ch.usedFallback,
+              startedAt: ch.startedAt,
+              expiresAt: ch.expiresAt,
+            }
+          : null,
+        attempt:
+          atList.length > 0
+            ? {
+                id: (reportedAttempt || at)._id.toString(),
+                chosenLine: at.chosenLine,
+                chosenType: at.chosenType,
+                status: effectiveStatus,
+                score: avgStudentScore !== null ? avgStudentScore : 0,
+                submittedAt: atList[atList.length - 1].submittedAt,
+                unfairReason: reportedAttempt ? reportedAttempt.unfairReason : null,
+                reportedAt: reportedAttempt ? reportedAttempt.reportedAt : null,
+                voidedAt: allVoided ? at.voidedAt : null,
+              }
+            : null,
+        resultStatus: effectiveStatus,
+        needsViva: atList.length > 0 && !allVoided ? isNeedsViva(effectiveStatus) : false,
+      };
+
+      rows.push(row);
+
+      if (atList.length === 0) {
+        notAttempted.push(row);
+      } else if (allVoided) {
+        // Excluded from averageScore and needsViva per PRD
+        voided.push(row);
+      } else {
+        scoredValues.push(avgStudentScore);
+        if (isNeedsViva(effectiveStatus)) {
+          needsViva.push(row);
+        }
       }
-    }
+    });
   });
 
   const averageScore =
@@ -123,6 +161,7 @@ const getAssignmentReport = asyncHandler(async (req, res) => {
       joinCode: assignment.joinCode,
       allowedBugTypes: assignment.allowedBugTypes,
       allowFallback: assignment.allowFallback,
+      questionCount: assignment.questionCount || 1,
     },
     summary: {
       totalStudents: students.length,

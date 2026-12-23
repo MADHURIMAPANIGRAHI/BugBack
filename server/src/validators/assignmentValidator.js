@@ -15,6 +15,7 @@ const createAssignmentSchema = z
       .optional()
       .default(DEFAULT_ALLOWED_BUG_TYPES),
     allowFallback: z.boolean().optional().default(true),
+    questionCount: z.number().int().min(1, 'At least 1 question').max(10, 'Maximum 10 questions').optional().default(1),
   })
   .strict();
 
@@ -26,6 +27,7 @@ const updateBugTypesSchema = z
       .max(BUG_TYPE_KEYS.length)
       .transform((arr) => [...new Set(arr)]),
     allowFallback: z.boolean().optional(),
+    questionCount: z.number().int().min(1, 'At least 1 question').max(10, 'Maximum 10 questions').optional(),
   })
   .strict();
 

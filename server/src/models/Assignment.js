@@ -42,6 +42,12 @@ const assignmentSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    questionCount: {
+      type: Number,
+      default: 1,
+      min: 1,
+      max: 10,
+    },
     studentIds: [
       {
         type: mongoose.Schema.Types.ObjectId,

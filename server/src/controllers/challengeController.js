@@ -22,6 +22,8 @@ function toSafeChallengeMeta(challenge, isFaculty = false) {
     id: challenge._id.toString(),
     submissionId: challenge.submissionId.toString(),
     assignmentId: challenge.assignmentId.toString(),
+    questionIndex: challenge.questionIndex || 1,
+    totalQuestions: challenge.totalQuestions || 1,
     functionName: challenge.functionName,
     startLine: challenge.startLine,
     endLine: challenge.endLine,
@@ -57,10 +59,15 @@ const generateChallenge = asyncHandler(async (req, res) => {
     throw new AppError(403, 'FORBIDDEN', 'You do not have permission for this submission');
   }
 
-  // Never regenerate an already-created challenge for the same submission
-  const existing = await Challenge.findOne({ submissionId: submission._id });
-  if (existing) {
-    return res.status(200).json({ challenge: toSafeChallengeMeta(existing, isFacultyOwner) });
+  // Never regenerate already-created challenges for the same submission
+  const existingList = await Challenge.find({ submissionId: submission._id }).sort({
+    questionIndex: 1,
+  });
+  if (existingList.length > 0) {
+    return res.status(200).json({
+      challenge: toSafeChallengeMeta(existingList[0], isFacultyOwner),
+      challenges: existingList.map((c) => toSafeChallengeMeta(c, isFacultyOwner)),
+    });
   }
 
   // Only faculty can choose a preferredType override for a specific student
@@ -73,31 +80,62 @@ const generateChallenge = asyncHandler(async (req, res) => {
     preferredType = parsed.data ? parsed.data.preferredType || null : null;
   }
 
-  const mutation = createMutation(submission.source, {
-    preferredType,
-    allowedTypes: assignment.allowedBugTypes,
-    allowFallback: assignment.allowFallback,
-  });
+  const targetCount = Math.min(10, Math.max(1, assignment.questionCount || 1));
+  const picked = [];
+  const seenKeys = new Set();
+  const maxAttempts = Math.max(10, targetCount * 8);
+  let lastFailure = null;
 
-  if (!mutation.ok) {
-    throw new AppError(400, mutation.errorCode, mutation.message);
+  for (let i = 0; i < maxAttempts && picked.length < targetCount; i += 1) {
+    const mutation = createMutation(submission.source, {
+      preferredType: i === 0 ? preferredType : null,
+      allowedTypes: assignment.allowedBugTypes,
+      allowFallback: assignment.allowFallback,
+    });
+
+    if (!mutation.ok) {
+      lastFailure = mutation;
+      if (picked.length === 0) break;
+      continue;
+    }
+
+    const sig = `${mutation.answerLine}:${mutation.answerType}:${mutation.functionName}`;
+    if (seenKeys.has(sig)) continue;
+    seenKeys.add(sig);
+    picked.push(mutation);
   }
 
-  const challenge = await Challenge.create({
-    submissionId: submission._id,
-    assignmentId: assignment._id,
-    studentId: submission.studentId,
-    functionName: mutation.functionName,
-    mutatedFunction: mutation.mutatedFunction,
-    startLine: mutation.startLine,
-    endLine: mutation.endLine,
-    answerLine: mutation.answerLine,
-    answerType: mutation.answerType,
-    requestedType: mutation.requestedType,
-    usedFallback: mutation.usedFallback,
-  });
+  if (picked.length === 0) {
+    const fail = lastFailure || {
+      errorCode: 'NO_ELIGIBLE_MUTATION',
+      message: 'Could not find an eligible mutation for this submission',
+    };
+    throw new AppError(400, fail.errorCode, fail.message);
+  }
 
-  return res.status(201).json({ challenge: toSafeChallengeMeta(challenge, isFacultyOwner) });
+  const totalQuestions = picked.length;
+  const created = await Challenge.insertMany(
+    picked.map((mutation, idx) => ({
+      submissionId: submission._id,
+      assignmentId: assignment._id,
+      studentId: submission.studentId,
+      questionIndex: idx + 1,
+      totalQuestions,
+      functionName: mutation.functionName,
+      mutatedFunction: mutation.mutatedFunction,
+      startLine: mutation.startLine,
+      endLine: mutation.endLine,
+      answerLine: mutation.answerLine,
+      answerType: mutation.answerType,
+      requestedType: mutation.requestedType,
+      usedFallback: mutation.usedFallback,
+    }))
+  );
+
+  return res.status(201).json({
+    challenge: toSafeChallengeMeta(created[0], isFacultyOwner),
+    challenges: created.map((c) => toSafeChallengeMeta(c, isFacultyOwner)),
+  });
 });
 
 const startChallenge = asyncHandler(async (req, res) => {
@@ -123,13 +161,35 @@ const startChallenge = asyncHandler(async (req, res) => {
   );
 
   const current = started || (await Challenge.findById(challenge._id));
-  const attempt = await Attempt.findOne({ challengeId: current._id }).select(
-    'status score submittedAt unfairReason'
+  const siblingDocs = await Challenge.find({ submissionId: current.submissionId })
+    .select('questionIndex totalQuestions startedAt')
+    .sort({ questionIndex: 1 });
+  const siblingAttempts = await Attempt.find({
+    challengeId: { $in: siblingDocs.map((d) => d._id) },
+  }).select('challengeId status score submittedAt unfairReason');
+  const attemptByChallengeId = new Map(
+    siblingAttempts.map((a) => [a.challengeId.toString(), a])
   );
+  const attempt = attemptByChallengeId.get(current._id.toString()) || null;
+
+  const siblings = siblingDocs.map((doc) => {
+    const at = attemptByChallengeId.get(doc._id.toString());
+    return {
+      id: doc._id.toString(),
+      questionIndex: doc.questionIndex || 1,
+      totalQuestions: doc.totalQuestions || siblingDocs.length,
+      started: Boolean(doc.startedAt),
+      status: at ? at.status : null,
+      score: at && at.status !== 'voided' ? at.score : null,
+    };
+  });
 
   res.status(200).json({
     challenge: {
       id: current._id.toString(),
+      submissionId: current.submissionId.toString(),
+      questionIndex: current.questionIndex || 1,
+      totalQuestions: current.totalQuestions || siblingDocs.length,
       functionName: current.functionName,
       mutatedFunction: current.mutatedFunction,
       startLine: current.startLine,
@@ -148,7 +208,38 @@ const startChallenge = asyncHandler(async (req, res) => {
           reported: Boolean(attempt.unfairReason),
         }
       : null,
+    siblings,
   });
 });
 
-module.exports = { generateChallenge, startChallenge };
+const allowRetake = asyncHandler(async (req, res) => {
+  const submission = await Submission.findById(req.params.id);
+  if (!submission) {
+    throw new AppError(404, 'NOT_FOUND', 'Submission not found');
+  }
+
+  const assignment = await Assignment.findById(submission.assignmentId);
+  if (!assignment) {
+    throw new AppError(404, 'NOT_FOUND', 'Assignment not found');
+  }
+
+  if (assignment.facultyId.toString() !== req.user._id.toString()) {
+    throw new AppError(403, 'FORBIDDEN', 'You can only allow retakes in your own assignments');
+  }
+
+  const oldChallenges = await Challenge.find({ submissionId: submission._id }).select('_id');
+  const oldChallengeIds = oldChallenges.map((c) => c._id);
+
+  if (oldChallengeIds.length > 0) {
+    await Attempt.deleteMany({ challengeId: { $in: oldChallengeIds } });
+    await Challenge.deleteMany({ _id: { $in: oldChallengeIds } });
+  }
+
+  res.status(200).json({
+    ok: true,
+    submissionId: submission._id.toString(),
+    clearedChallenges: oldChallengeIds.length,
+  });
+});
+
+module.exports = { generateChallenge, startChallenge, allowRetake };

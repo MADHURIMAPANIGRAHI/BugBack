@@ -12,6 +12,7 @@ function toAssignmentDTO(assignment, includeStudentCount = true) {
     joinCode: assignment.joinCode,
     allowedBugTypes: assignment.allowedBugTypes,
     allowFallback: assignment.allowFallback,
+    questionCount: assignment.questionCount || 1,
     createdAt: assignment.createdAt,
   };
   if (includeStudentCount) {
@@ -26,6 +27,7 @@ function toStudentAssignmentDTO(assignment) {
     id: assignment._id.toString(),
     title: assignment.title,
     description: assignment.description,
+    questionCount: assignment.questionCount || 1,
     createdAt: assignment.createdAt,
   };
 }
@@ -40,7 +42,7 @@ async function createUniqueJoinCode() {
 }
 
 const createAssignment = asyncHandler(async (req, res) => {
-  const { title, description, allowedBugTypes, allowFallback } = req.body;
+  const { title, description, allowedBugTypes, allowFallback, questionCount } = req.body;
   const joinCode = await createUniqueJoinCode();
 
   const assignment = await Assignment.create({
@@ -50,6 +52,7 @@ const createAssignment = asyncHandler(async (req, res) => {
     joinCode,
     allowedBugTypes,
     allowFallback,
+    questionCount,
     studentIds: [],
   });
 
@@ -68,7 +71,7 @@ const listAssignments = asyncHandler(async (req, res) => {
 
 const updateBugTypes = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { allowedBugTypes, allowFallback } = req.body;
+  const { allowedBugTypes, allowFallback, questionCount } = req.body;
 
   const assignment = await Assignment.findById(id);
   if (!assignment) {
@@ -81,6 +84,9 @@ const updateBugTypes = asyncHandler(async (req, res) => {
   assignment.allowedBugTypes = allowedBugTypes;
   if (typeof allowFallback === 'boolean') {
     assignment.allowFallback = allowFallback;
+  }
+  if (typeof questionCount === 'number') {
+    assignment.questionCount = questionCount;
   }
   await assignment.save();
 
