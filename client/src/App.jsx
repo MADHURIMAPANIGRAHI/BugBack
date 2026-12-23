@@ -7,6 +7,7 @@ import { ScrollProgress } from './components/ScrollProgress';
 import { LandingPage } from './features/landing/LandingPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
+import { FacultyDashboard } from './features/faculty/FacultyDashboard';
 
 const FULLSCREEN_ROUTES = ['/login', '/register'];
 
@@ -48,7 +49,7 @@ function AppShell() {
           path="/faculty"
           element={
             <ProtectedRoute role="faculty">
-              <ComingNext title="Faculty Dashboard" />
+              <FacultyDashboard />
             </ProtectedRoute>
           }
         />
