@@ -8,6 +8,7 @@ import { LandingPage } from './features/landing/LandingPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { FacultyDashboard } from './features/faculty/FacultyDashboard';
+import { ReportPage } from './features/faculty/ReportPage';
 
 const FULLSCREEN_ROUTES = ['/login', '/register'];
 
@@ -57,7 +58,7 @@ function AppShell() {
           path="/faculty/assignments/:id/report"
           element={
             <ProtectedRoute role="faculty">
-              <ComingNext title="Assignment Report" />
+              <ReportPage />
             </ProtectedRoute>
           }
         />
