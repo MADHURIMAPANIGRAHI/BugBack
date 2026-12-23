@@ -12,9 +12,7 @@ Grading is automatic, and faculty see who may need a viva.
 ![React](https://img.shields.io/badge/React-frontend-61DAFB?logo=react&logoColor=black)
 ![Node.js](https://img.shields.io/badge/Node.js-backend-5FA04E?logo=nodedotjs&logoColor=white)
 
-<!-- Add once the image exists:
-<img src="docs/screenshots/hero.png" width="900" alt="BugBack challenge screen" />
--->
+<img src="docs/screenshots/hero.png" width="900" alt="BugBack landing page" />
 
 <sub>Built by <b>Madhurima Panigrahi</b></sub>
 
@@ -40,16 +38,19 @@ Grading is automatic, and faculty see who may need a viva.
 
 ## Take a look
 
-TODO: add screenshots or a short demo video.
-
-<!-- Add once the images exist:
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/challenge.png" alt="Timed challenge" /><br /><sub><b>The challenge.</b> Find the bug before time runs out.</sub></td>
-    <td width="50%"><img src="docs/screenshots/report.png" alt="Faculty report" /><br /><sub><b>The report.</b> Scores and the needs-viva list.</sub></td>
+    <td width="50%"><img src="docs/screenshots/login.png" alt="Login screen" /><br /><sub><b>Authentication.</b> Role-based sign in and registration.</sub></td>
+    <td width="50%"><img src="docs/screenshots/faculty-dashboard.png" alt="Faculty dashboard" /><br /><sub><b>Faculty dashboard.</b> Manage assignments, join codes, and bug types.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/student-dashboard.png" alt="Student dashboard" /><br /><sub><b>Student workspace.</b> Upload a <code>.js</code> file or paste code directly.</sub></td>
+    <td width="50%"><img src="docs/screenshots/challenge.png" alt="Timed challenge" /><br /><sub><b>Timed challenge.</b> Find the planted bug before time runs out.</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/report.png" alt="Faculty report" /><br /><sub><b>Faculty report.</b> Expandable student rows with scores, planted bug details, needs-viva filter, and retake controls.</sub></td>
   </tr>
 </table>
--->
 
 ---
 
