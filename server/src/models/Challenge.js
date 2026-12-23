@@ -1,0 +1,64 @@
+const mongoose = require('mongoose');
+
+const challengeSchema = new mongoose.Schema(
+  {
+    submissionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Submission',
+      required: true,
+      unique: true,
+    },
+    assignmentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Assignment',
+      required: true,
+      index: true,
+    },
+    studentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
+    functionName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    mutatedFunction: {
+      type: String,
+      required: true,
+    },
+    startLine: {
+      type: Number,
+      required: true,
+    },
+    endLine: {
+      type: Number,
+      required: true,
+    },
+    // Answer fields stay hidden from normal queries so students never receive them
+    answerLine: {
+      type: Number,
+      required: true,
+      select: false,
+    },
+    answerType: {
+      type: String,
+      enum: ['boundary_operator', 'logical_operator'],
+      required: true,
+      select: false,
+    },
+    startedAt: {
+      type: Date,
+      default: null,
+    },
+    expiresAt: {
+      type: Date,
+      default: null,
+    },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model('Challenge', challengeSchema);
