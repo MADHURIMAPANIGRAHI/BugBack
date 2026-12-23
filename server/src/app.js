@@ -3,6 +3,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const mongoose = require('mongoose');
 const env = require('./config/env');
+const authRoutes = require('./routes/authRoutes');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
 
@@ -30,6 +31,9 @@ app.get('/api/health', (req, res) => {
     database: dbReady ? 'connected' : 'disconnected',
   });
 });
+
+// API routes
+app.use('/api/auth', authRoutes);
 
 // 404 and centralized error handler (must be last)
 app.use(notFound);
