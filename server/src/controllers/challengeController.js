@@ -2,7 +2,10 @@ const { z } = require('zod');
 const Assignment = require('../models/Assignment');
 const Submission = require('../models/Submission');
 const Challenge = require('../models/Challenge');
+const Attempt = require('../models/Attempt');
 const { BUG_TYPE_KEYS } = require('../constants/bugTypes');
+
+const CHALLENGE_DURATION_SECONDS = 180;
 const { createMutation } = require('../services/mutationService');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
@@ -97,4 +100,55 @@ const generateChallenge = asyncHandler(async (req, res) => {
   return res.status(201).json({ challenge: toSafeChallengeMeta(challenge, isFacultyOwner) });
 });
 
-module.exports = { generateChallenge };
+const startChallenge = asyncHandler(async (req, res) => {
+  const challenge = await Challenge.findById(req.params.id);
+  if (!challenge) {
+    throw new AppError(404, 'NOT_FOUND', 'Challenge not found');
+  }
+
+  if (
+    req.user.role !== 'student' ||
+    challenge.studentId.toString() !== req.user._id.toString()
+  ) {
+    throw new AppError(403, 'FORBIDDEN', 'You can only start your own challenge');
+  }
+
+  // Atomic conditional update: only sets timer if not already started
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + CHALLENGE_DURATION_SECONDS * 1000);
+  const started = await Challenge.findOneAndUpdate(
+    { _id: challenge._id, startedAt: null },
+    { $set: { startedAt: now, expiresAt } },
+    { new: true }
+  );
+
+  const current = started || (await Challenge.findById(challenge._id));
+  const attempt = await Attempt.findOne({ challengeId: current._id }).select(
+    'status score submittedAt unfairReason'
+  );
+
+  res.status(200).json({
+    challenge: {
+      id: current._id.toString(),
+      functionName: current.functionName,
+      mutatedFunction: current.mutatedFunction,
+      startLine: current.startLine,
+      endLine: current.endLine,
+      startedAt: current.startedAt,
+      expiresAt: current.expiresAt,
+      durationSeconds: CHALLENGE_DURATION_SECONDS,
+      serverNow: now,
+    },
+    attempt: attempt
+      ? {
+          id: attempt._id.toString(),
+          status: attempt.status,
+          score: attempt.score,
+          submittedAt: attempt.submittedAt,
+          reported: Boolean(attempt.unfairReason),
+        }
+      : null,
+  });
+});
+
+module.exports = { generateChallenge, startChallenge };
