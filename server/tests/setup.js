@@ -8,7 +8,9 @@ let mongoServer;
 
 async function connectTestDB() {
   if (mongoose.connection.readyState === 1) return;
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await MongoMemoryServer.create({
+    instance: { launchTimeout: 30000 },
+  });
   await mongoose.connect(mongoServer.getUri());
 }
 
@@ -37,7 +39,7 @@ const needsDatabase =
   testPath.includes(`${path.sep}antiCheat${path.sep}`);
 
 if (needsDatabase) {
-  beforeAll(connectTestDB);
+  beforeAll(connectTestDB, 30000);
   afterEach(clearTestDB);
   afterAll(disconnectTestDB);
 }
