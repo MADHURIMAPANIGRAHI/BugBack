@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+@theme {
+  /* Warm chalk paper + Deep Forest Pine + Carbon Terminal (zero generic AI purple/blue) */
+  --color-paper: #faf9f6;
+  --color-surface: #ffffff;
+  --color-subtle: #f1efe9;
+  --color-hover: #eae6de;
+
+  --color-line: #e5e2dc;
+  --color-line-strong: #cbc6bc;
+
+  --color-ink: #18181b;
+  --color-ink-secondary: #4a4a4f;
+  --color-ink-muted: #66666c;
+
+  --color-pine: #165b4c;
+  --color-pine-hover: #11463a;
+  --color-pine-soft: #e6f2ef;
+  --color-pine-border: #b7dcd3;
+
+  --color-terminal: #14181f;
+  --color-terminal-bar: #0e1116;
+  --color-terminal-hover: #1e242f;
+  --color-terminal-selected: #20312c;
+  --color-terminal-border: #252b36;
+  --color-terminal-text: #ebeef3;
+  --color-terminal-muted: #7c8799;
+  --color-amber-mark: #d99038;
+
+  --color-ok: #166534;
+  --color-ok-soft: #e8f5ec;
+  --color-ok-border: #b8dfc4;
+
+  --color-warn: #92400e;
+  --color-warn-soft: #fdf3e4;
+  --color-warn-border: #edd1a4;
+
+  --color-danger: #9f1d1d;
+  --color-danger-soft: #fceeee;
+  --color-danger-border: #f0c2c2;
+
+  --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    @apply bg-paper text-ink font-sans antialiased text-[15px] leading-relaxed;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-semibold tracking-tight text-ink;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-pine);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #f1efe9 25%, #e7e4dc 50%, #f1efe9 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
