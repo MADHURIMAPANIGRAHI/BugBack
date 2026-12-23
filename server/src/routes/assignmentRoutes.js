@@ -12,6 +12,7 @@ const {
   updateBugTypes,
   joinAssignment,
 } = require('../controllers/assignmentController');
+const { getAssignmentReport } = require('../controllers/reportController');
 
 const router = express.Router();
 
@@ -20,6 +21,7 @@ router.use(requireAuth);
 router.post('/', requireRole('faculty'), validate(createAssignmentSchema), createAssignment);
 router.get('/', listAssignments);
 router.patch('/:id/bug-types', requireRole('faculty'), validate(updateBugTypesSchema), updateBugTypes);
+router.get('/:id/report', requireRole('faculty'), getAssignmentReport);
 router.post('/join', requireRole('student'), validate(joinAssignmentSchema), joinAssignment);
 
 module.exports = router;
