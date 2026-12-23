@@ -1,0 +1,144 @@
+const { parseJavaScript } = require('../../src/services/astExtractor');
+const { createMutation } = require('../../src/services/mutationService');
+
+describe('mutationService', () => {
+  test('plants logical bug (&& <-> ||) and keeps valid syntax', () => {
+    const source = 'function f(a, b) {\n  if (a > 1 && b > 2) return true;\n  return false;\n}';
+    const mutation = createMutation(source, { preferredType: 'logical', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('logical');
+    expect(mutation.answerLine).toBe(2);
+    expect(mutation.mutatedFunction).toContain('||');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants unit_boundary bug (< <-> <=) and ignores operators inside strings', () => {
+    const source = 'function f(x) {\n  const label = "a < b";\n  return x < 5;\n}';
+    const mutation = createMutation(source, { preferredType: 'unit_boundary', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('unit_boundary');
+    expect(mutation.answerLine).toBe(3);
+    expect(mutation.mutatedFunction).toContain('"a < b"');
+    expect(mutation.mutatedFunction).toContain('x <= 5');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants functional bug (true <-> false or + <-> -)', () => {
+    const source = 'function f() {\n  return true;\n}';
+    const mutation = createMutation(source, { preferredType: 'functional', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('functional');
+    expect(mutation.mutatedFunction).toContain('return false;');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants data bug (=== <-> == / !==)', () => {
+    const source = 'function f(a, b) {\n  return a === b;\n}';
+    const mutation = createMutation(source, { preferredType: 'data', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('data');
+    expect(mutation.mutatedFunction).toContain('a == b');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants syntax bug that intentionally fails re-parse', () => {
+    const source = 'function f(x) {\n  if (x > 0) {\n    return x;\n  }\n}';
+    const mutation = createMutation(source, { preferredType: 'syntax', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('syntax');
+    expect(() => parseJavaScript(mutation.mutatedSource)).toThrow();
+  });
+
+  test('plants assignment_in_condition bug (if x === 5 -> if x = 5)', () => {
+    const source = 'function f(x) {\n  if (x === 5) return true;\n  return false;\n}';
+    const mutation = createMutation(source, {
+      preferredType: 'assignment_in_condition',
+      allowFallback: false,
+    });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('assignment_in_condition');
+    expect(mutation.mutatedFunction).toContain('if (x = 5)');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants loop_bug in for loop', () => {
+    const source = 'function f(arr) {\n  for (let i = 0; i < arr.length; i++) {\n    arr[i];\n  }\n}';
+    const mutation = createMutation(source, { preferredType: 'loop_bug', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('loop_bug');
+    expect(mutation.answerLine).toBe(2);
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants return_bug (return expr -> return;)', () => {
+    const source = 'function f(x) {\n  return x + 1;\n}';
+    const mutation = createMutation(source, { preferredType: 'return_bug', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('return_bug');
+    expect(mutation.mutatedFunction).toContain('return;');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants array_index bug (length - 1 -> length)', () => {
+    const source = 'function f(items) {\n  return items.length - 1;\n}';
+    const mutation = createMutation(source, { preferredType: 'array_index', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('array_index');
+    expect(mutation.mutatedFunction).toContain('items.length;');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants async_await bug by removing await inside async function', () => {
+    const source = 'async function f(load) {\n  const data = await load();\n  return data;\n}';
+    const mutation = createMutation(source, { preferredType: 'async_await', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('async_await');
+    expect(mutation.mutatedFunction).toContain('const data = load();');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('returns NO_ELIGIBLE_FUNCTION when file has no functions', () => {
+    const mutation = createMutation('const x = 5;\nconsole.log(x);');
+    expect(mutation.ok).toBe(false);
+    expect(mutation.errorCode).toBe('NO_ELIGIBLE_FUNCTION');
+  });
+
+  test('returns NO_ELIGIBLE_MUTATION when allowFallback is false', () => {
+    const source = 'function f() { return true; }';
+    const mutation = createMutation(source, { preferredType: 'logical', allowFallback: false });
+    expect(mutation.ok).toBe(false);
+    expect(mutation.errorCode).toBe('NO_ELIGIBLE_MUTATION');
+  });
+
+  test('falls back to allowed type and flags usedFallback when enabled', () => {
+    const source = 'function f() { return true; }';
+    const mutation = createMutation(source, {
+      preferredType: 'logical',
+      allowedTypes: ['logical', 'functional'],
+      allowFallback: true,
+    });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('functional');
+    expect(mutation.usedFallback).toBe(true);
+  });
+
+  test('mutatedFunction slice excludes unrelated functions from the file', () => {
+    const source = [
+      'function helperSecret() {',
+      '  const secret = 123;',
+      '  return secret;',
+      '}',
+      '',
+      'function target(x) {',
+      '  return x > 10;',
+      '}',
+    ].join('\n');
+    const mutation = createMutation(source, { preferredType: 'unit_boundary', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.functionName).toBe('target');
+    expect(mutation.startLine).toBe(6);
+    expect(mutation.endLine).toBe(8);
+    expect(mutation.mutatedFunction).not.toContain('helperSecret');
+    expect(mutation.answerLine).toBe(7);
+  });
+});
