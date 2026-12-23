@@ -14,6 +14,14 @@ Grading is automatic, and faculty see who may need a viva.
 
 **Live Demo:** [bug-back-swol.vercel.app](https://bug-back-swol.vercel.app/)
 
+> **Try it quickly:** Open registration is enabled in this demo — sign up as **Faculty** (create an assignment and copy its join code) and as **Student** (in a second browser/incognito tab), then upload or paste [`samples/studentSubmission.js`](samples/studentSubmission.js).
+>
+> <!-- Optional: if you create dedicated demo accounts on the live DB, replace the note above with:
+> - **Faculty demo:** `faculty@example.com` / `<password>`
+> - **Student demo:** `student@example.com` / `<password>`
+> - **Join code:** `<CODE>`
+> -->
+
 <img src="docs/screenshots/hero.png" width="900" alt="BugBack landing page" />
 
 <sub>Built by <b>Madhurima Panigrahi</b></sub>
@@ -85,8 +93,8 @@ Students can submit code they cannot fully explain. A viva can reveal this, but 
 | Accounts and roles | Separate faculty and student access | Done |
 | Join codes | Students join an assignment | Done |
 | Safe upload | One `.js` file with type, size and syntax checks | Done |
-| Bug planting | Plant one bug by type (5 Bug0-inspired + 5 classic college-level JS bugs) | Done |
-| Faculty bug-type selector | Faculty choose allowed/preferred bug type per assignment or student (`syntax` highlighted) | Done |
+| Bug planting | Plant one bug by type (5 [Bug0](https://bug0.com/knowledge-base/types-of-bugs-in-software-testing) code-level categories + 5 classic college-level JS bugs) | Done |
+| Faculty bug-type selector | Faculty choose allowed/preferred bug types per assignment or student (with syntax bugs highlighted as the popular default) | Done |
 | Timed attempt | 3 minutes, one submission, checked on the server | Done |
 | Automatic grading | 70 points for the line, 30 for the bug type | Done |
 | Faculty report | Scores and a needs-viva list | Done |
@@ -213,12 +221,13 @@ cd client && npm install && npm run dev
 
 Open the address printed by the client.
 
-| Variable | Purpose |
-|---|---|
-| `PORT` | API port |
-| `MONGODB_URI` | Database connection |
-| `JWT_SECRET` | Signs login tokens |
-| `CLIENT_ORIGIN` | Allowed frontend address |
+| Variable | Where | Purpose |
+|---|---|---|
+| `PORT` | `server/.env` | API port (defaults to `5000`) |
+| `MONGODB_URI` | `server/.env` | MongoDB connection string |
+| `JWT_SECRET` | `server/.env` | Signs login tokens (required in production) |
+| `CLIENT_ORIGIN` | `server/.env` | Allowed frontend origin (e.g. `http://localhost:5173`) |
+| `VITE_API_URL` | `client/.env` | Optional locally (defaults to `/api` via Vite proxy to `http://127.0.0.1:5000`); required in production (e.g. `https://<api-url>/api`) |
 
 ---
 
@@ -228,7 +237,11 @@ Open the address printed by the client.
 cd server && npm test
 ```
 
-The test plan and results are in [docs/TESTING.md](docs/TESTING.md).
+The backend suite contains **10 Jest test suites** (unit, API integration, and anti-cheat tests using `Supertest` and `mongodb-memory-server`):
+- Initial run passed **9/10 suites (58/64 tests)** immediately; the remaining `antiCheat` suite hit a 10s Windows cold-start timeout in `mongodb-memory-server`, which was fixed by increasing `launchTimeout` to `30s` in `server/tests/setup.js`.
+- Added an API test for faculty-forced retake bug types (`server/tests/api/challenge.test.js`, **65 total tests**).
+
+Full layout and manual walkthrough: [docs/TESTING.md](docs/TESTING.md).
 
 ---
 
@@ -245,7 +258,7 @@ I used **Code0** as a coding collaborator to speed up repetitive scaffolding and
 |---|---|---|---|---|
 | 1 | Backend unit tests (`astExtractor`, `mutationService`, `gradingService`) | Drafted all 3 Jest test suites quickly | Checked import paths, Babel return shapes, and PRD grading rules | Caught `../src` vs `../../src` paths, a `result.ast` mismatch, missing `allowFallback: false`, and an incorrect `status` assertion — fixed before committing |
 | 2 | Sample JS fixture (`samples/studentSubmission.js`) | Generated clean functions covering all 10 supported bug types | Confirmed each function contained eligible AST nodes for our mutation rules | Kept as the shared manual-testing and demo submission file |
-| 3 | Branch & commit hygiene | Executed tasks on a separate `code0/...` branch | Inspected `git status` and `git branch` before pushing | Switched back to `main`, cherry-picked only reviewed changes, and kept history linear |
+| 3 | Faculty report API (`server/src/controllers/reportController.js`) | Implemented the batched MongoDB aggregation endpoint returning summary stats, `needsViva`, `notAttempted`, and `voided` lists | Reviewed ownership checks, N+1 query batching (`$in` + `Map`), and verified `voided` attempts are excluded from `averageScore` | Merged cleanly into `main` and wired into `assignmentRoutes.js` and `ReportPage.jsx` |
 | 4 | Test reliability & edge-case checks | Helped scaffold the `api/` and `antiCheat/` suite structure | Ran `npm test` locally and inspected cold-start behavior on Windows | Identified the `mongodb-memory-server` 10s cold-start timeout and bumped `launchTimeout` to 30s |
 
 ---
