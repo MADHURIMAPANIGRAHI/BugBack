@@ -177,13 +177,19 @@ The test plan and results are in [docs/TESTING.md](docs/TESTING.md).
 
 ## AI development experience (Code0)
 
-TODO: two or three sentences on how Code0 helped and where you corrected it.
+I used **Code0** as a coding collaborator to speed up repetitive scaffolding and test drafting while reviewing every generated file against `PRD.md` and `docs/API.md` before merging to `main`. It was genuinely helpful for getting momentum on structured files, and the biggest lesson was never to merge AI-generated tests or branch changes without inspecting the imports, return shapes, and edge-case assertions yourself.
+
+<p align="center">
+  <img src="docs/screenshots/code0.png" width="820" alt="Code0 workspace session" /><br />
+  <sub><b>Code0 session.</b> Planning and reviewing backend test suites and sample fixtures during development.</sub>
+</p>
 
 | # | Task | How Code0 helped | What I verified | Outcome |
 |---|---|---|---|---|
-| 1 | TODO | TODO | TODO | TODO |
-| 2 | TODO | TODO | TODO | TODO |
-| 3 | TODO | TODO | TODO | TODO |
+| 1 | Backend unit tests (`astExtractor`, `mutationService`, `gradingService`) | Drafted all 3 Jest test suites quickly | Checked import paths, Babel return shapes, and PRD grading rules | Caught `../src` vs `../../src` paths, a `result.ast` mismatch, missing `allowFallback: false`, and an incorrect `status` assertion — fixed before committing |
+| 2 | Sample JS fixture (`samples/studentSubmission.js`) | Generated clean functions covering all 10 supported bug types | Confirmed each function contained eligible AST nodes for our mutation rules | Kept as the shared manual-testing and demo submission file |
+| 3 | Branch & commit hygiene | Executed tasks on a separate `code0/...` branch | Inspected `git status` and `git branch` before pushing | Switched back to `main`, cherry-picked only reviewed changes, and kept history linear |
+| 4 | Test reliability & edge-case checks | Helped scaffold the `api/` and `antiCheat/` suite structure | Ran `npm test` locally and inspected cold-start behavior on Windows | Identified the `mongodb-memory-server` 10s cold-start timeout and bumped `launchTimeout` to 30s |
 
 ---
 
