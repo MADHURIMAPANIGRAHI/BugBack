@@ -12,6 +12,8 @@ Grading is automatic, and faculty see who may need a viva.
 ![React](https://img.shields.io/badge/React-frontend-61DAFB?logo=react&logoColor=black)
 ![Node.js](https://img.shields.io/badge/Node.js-backend-5FA04E?logo=nodedotjs&logoColor=white)
 
+**Live Demo:** [bug-back-swol.vercel.app](https://bug-back-swol.vercel.app/)
+
 <img src="docs/screenshots/hero.png" width="900" alt="BugBack landing page" />
 
 <sub>Built by <b>Madhurima Panigrahi</b></sub>
