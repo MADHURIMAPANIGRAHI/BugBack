@@ -29,10 +29,10 @@ Grading is automatic, and faculty see who may need a viva.
 ## Contents
 
 [Take a look](#take-a-look) · [The problem](#the-problem) · [What it does](#what-bugback-does) ·
-[Features](#features) · [How it works](#how-it-works) · [Tech stack](#tech-stack-and-why) ·
-[Safety](#safety-fairness-and-privacy) · [Run it locally](#run-it-locally) · [Testing](#testing) ·
-[AI experience](#ai-development-experience-code0) · [Layout](#repository-layout) ·
-[Limitations](#limitations-and-roadmap)
+[Features](#features) · [How it works](#how-it-works) · [Layout](#repository-layout) ·
+[Tech stack](#tech-stack-and-why) · [Safety](#safety-fairness-and-privacy) ·
+[Run it locally](#run-it-locally) · [Testing](#testing) ·
+[AI experience](#ai-development-experience-code0) · [Limitations](#limitations-and-roadmap)
 
 ---
 
@@ -114,6 +114,61 @@ Details: [product requirements](PRD.md) · [API reference](docs/API.md) · [desi
 
 ---
 
+## Repository layout
+
+```text
+BugBack/
+├── client/                     # React + Vite + Tailwind CSS v4 frontend
+│   ├── src/
+│   │   ├── api/                # API client & friendly error mapping
+│   │   ├── assets/             # Visual artwork
+│   │   ├── components/         # Navbar, Timer, BugTypeInfo, cursor, 3D & UI helpers
+│   │   ├── constants/          # Shared bug-type metadata (Bug0 + College JS)
+│   │   ├── context/            # AuthContext (JWT session)
+│   │   ├── features/
+│   │   │   ├── landing/        # LandingPage
+│   │   │   ├── auth/           # LoginPage, RegisterPage
+│   │   │   ├── faculty/        # FacultyDashboard, ReportPage
+│   │   │   ├── student/        # StudentDashboard, UploadCode (file + paste)
+│   │   │   └── challenge/      # Timed ChallengePage
+│   │   ├── hooks/              # useInView, useScrollReveal
+│   │   ├── App.jsx
+│   │   ├── index.css
+│   │   └── main.jsx
+│   └── vercel.json             # SPA route rewrites
+├── server/                     # Node.js + Express + MongoDB backend
+│   ├── api/index.js            # Vercel serverless entry (cached DB connection)
+│   ├── src/
+│   │   ├── config/             # env.js, db.js
+│   │   ├── constants/          # bugTypes.js
+│   │   ├── controllers/        # auth, assignment, submission, challenge, attempt, report
+│   │   ├── middleware/         # auth, upload (multer), validate (zod), error handlers
+│   │   ├── models/             # User, Assignment, Submission, Challenge, Attempt
+│   │   ├── routes/             # Express route modules
+│   │   ├── services/           # astExtractor, mutationService, gradingService
+│   │   ├── utils/              # AppError, asyncHandler, joinCode
+│   │   ├── validators/         # Zod request schemas
+│   │   ├── app.js
+│   │   └── server.js
+│   ├── tests/
+│   │   ├── unit/               # AST extractor, mutation, grading tests
+│   │   ├── api/                # Auth, assignment, submission, challenge, attempt, report tests
+│   │   ├── antiCheat/          # Timer, ownership, duplicate submit, answer-leak tests
+│   │   ├── setup.js
+│   │   └── testUtils.js
+│   └── vercel.json
+├── samples/                    # Sample JS submission covering all 10 bug types
+├── docs/
+│   ├── API.md                  # REST API reference
+│   ├── TESTING.md              # Test suite & walkthrough guide
+│   ├── DECISIONS.md            # Engineering trade-offs
+│   └── screenshots/            # App & Code0 screenshots
+├── PRD.md                      # Product requirements
+└── README.md
+```
+
+---
+
 ## Tech stack and why
 
 | Layer | Choice | Why |
@@ -190,17 +245,6 @@ I used **Code0** as a coding collaborator to speed up repetitive scaffolding and
 | 2 | Sample JS fixture (`samples/studentSubmission.js`) | Generated clean functions covering all 10 supported bug types | Confirmed each function contained eligible AST nodes for our mutation rules | Kept as the shared manual-testing and demo submission file |
 | 3 | Branch & commit hygiene | Executed tasks on a separate `code0/...` branch | Inspected `git status` and `git branch` before pushing | Switched back to `main`, cherry-picked only reviewed changes, and kept history linear |
 | 4 | Test reliability & edge-case checks | Helped scaffold the `api/` and `antiCheat/` suite structure | Ran `npm test` locally and inspected cold-start behavior on Windows | Identified the `mongodb-memory-server` 10s cold-start timeout and bumped `launchTimeout` to 30s |
-
----
-
-## Repository layout
-
-```text
-├── client/src/   # features, components, api
-├── server/src/   # routes, controllers, services, models, validators, middleware
-├── docs/         # API, testing, decisions
-└── PRD.md
-```
 
 ---
 
