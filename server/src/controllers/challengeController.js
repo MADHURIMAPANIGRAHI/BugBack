@@ -38,7 +38,7 @@ function toSafeChallengeMeta(challenge, isFaculty = false) {
 }
 
 const generateChallenge = asyncHandler(async (req, res) => {
-  const submission = await Submission.findById(req.params.id);
+  const submission = await Submission.findById(req.params.id).select('+forcedBugType');
   if (!submission) {
     throw new AppError(404, 'NOT_FOUND', 'Submission not found');
   }
@@ -70,14 +70,19 @@ const generateChallenge = asyncHandler(async (req, res) => {
     });
   }
 
-  // Only faculty can choose a preferredType override for a specific student
-  let preferredType = null;
+  // Only faculty can choose a preferredType override for a specific student;
+  // if faculty granted a retake with a forced bug type, honor it strictly.
+  let preferredType = submission.forcedBugType || null;
+  let strictForced = Boolean(submission.forcedBugType);
   if (isFacultyOwner && req.body && Object.keys(req.body).length > 0) {
     const parsed = generateChallengeSchema.safeParse(req.body);
     if (!parsed.success) {
       throw new AppError(400, 'VALIDATION_ERROR', 'Invalid preferred bug type', parsed.error.issues);
     }
-    preferredType = parsed.data ? parsed.data.preferredType || null : null;
+    if (parsed.data?.preferredType) {
+      preferredType = parsed.data.preferredType;
+      strictForced = false;
+    }
   }
 
   const targetCount = Math.min(10, Math.max(1, assignment.questionCount || 1));
@@ -88,9 +93,9 @@ const generateChallenge = asyncHandler(async (req, res) => {
 
   for (let i = 0; i < maxAttempts && picked.length < targetCount; i += 1) {
     const mutation = createMutation(submission.source, {
-      preferredType: i === 0 ? preferredType : null,
-      allowedTypes: assignment.allowedBugTypes,
-      allowFallback: assignment.allowFallback,
+      preferredType: strictForced ? preferredType : i === 0 ? preferredType : null,
+      allowedTypes: strictForced ? [preferredType] : assignment.allowedBugTypes,
+      allowFallback: strictForced ? false : assignment.allowFallback,
     });
 
     if (!mutation.ok) {
@@ -227,6 +232,18 @@ const allowRetake = asyncHandler(async (req, res) => {
     throw new AppError(403, 'FORBIDDEN', 'You can only allow retakes in your own assignments');
   }
 
+  let forcedBugType = null;
+  if (req.body && Object.keys(req.body).length > 0) {
+    const parsed = generateChallengeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Invalid retake bug type', parsed.error.issues);
+    }
+    forcedBugType = parsed.data?.preferredType || null;
+  }
+
+  submission.forcedBugType = forcedBugType;
+  await submission.save();
+
   const oldChallenges = await Challenge.find({ submissionId: submission._id }).select('_id');
   const oldChallengeIds = oldChallenges.map((c) => c._id);
 
@@ -239,6 +256,7 @@ const allowRetake = asyncHandler(async (req, res) => {
     ok: true,
     submissionId: submission._id.toString(),
     clearedChallenges: oldChallengeIds.length,
+    forcedBugType,
   });
 });
 

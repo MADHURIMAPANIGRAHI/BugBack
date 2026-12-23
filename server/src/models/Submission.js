@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { BUG_TYPE_KEYS } = require('../constants/bugTypes');
 
 const submissionSchema = new mongoose.Schema(
   {
@@ -23,6 +24,13 @@ const submissionSchema = new mongoose.Schema(
     source: {
       type: String,
       required: true,
+    },
+    // Optional faculty-enforced bug type for a retake (hidden from student responses)
+    forcedBugType: {
+      type: String,
+      enum: [...BUG_TYPE_KEYS, null],
+      default: null,
+      select: false,
     },
   },
   { timestamps: true }

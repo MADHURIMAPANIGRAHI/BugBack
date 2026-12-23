@@ -121,6 +121,7 @@ export function ReportPage() {
 
   // Allow retake confirmation modal
   const [retakeTarget, setRetakeTarget] = useState(null);
+  const [retakeBugType, setRetakeBugType] = useState('');
   const [retaking, setRetaking] = useState(false);
 
   // Generate challenge modal (with optional faculty preferredType override)
@@ -188,10 +189,13 @@ export function ReportPage() {
     setActionError('');
     setRetaking(true);
     try {
+      const body = retakeBugType ? { preferredType: retakeBugType } : {};
       await apiRequest(`/submissions/${retakeTarget.submission.id}/retake`, {
         method: 'POST',
+        body,
       });
       setRetakeTarget(null);
+      setRetakeBugType('');
       await loadReport();
     } catch (err) {
       setActionError(err.message || 'Could not allow retake.');
@@ -695,7 +699,10 @@ export function ReportPage() {
                                               {row.submission && ch && (
                                                 <button
                                                   type="button"
-                                                  onClick={() => setRetakeTarget(row)}
+                                                  onClick={() => {
+                                                    setRetakeTarget(row);
+                                                    setRetakeBugType('');
+                                                  }}
                                                   title="Reset this student's challenge so they can take a fresh test without re-uploading"
                                                   className="rounded-lg border border-pine-border bg-pine-soft px-2.5 py-1 text-xs font-medium text-pine transition-colors hover:bg-pine hover:text-[#04070d]"
                                                 >
@@ -781,18 +788,46 @@ export function ReportPage() {
         <ModalShell
           title="Allow this student to retake?"
           subtitle={`${retakeTarget.student.name} — ${retakeTarget.submission?.fileName || 'Submission'}`}
-          onClose={() => setRetakeTarget(null)}
+          onClose={() => {
+            setRetakeTarget(null);
+            setRetakeBugType('');
+          }}
         >
           <div className="space-y-5">
             <p className="text-sm leading-relaxed text-ink-secondary">
               This clears the student&apos;s previous challenge and score for this file so they can
-              start a brand-new timed attempt right from their dashboard — no new room or re-upload
-              needed.
+              start a fresh timed attempt right from their dashboard.
             </p>
+
+            <div className="space-y-1.5">
+              <label htmlFor="retake-bug-type" className="block text-sm font-medium text-ink">
+                Bug type for this retake
+              </label>
+              <select
+                id="retake-bug-type"
+                value={retakeBugType}
+                onChange={(e) => setRetakeBugType(e.target.value)}
+                className="w-full rounded-xl border border-white/[0.12] bg-surface px-3.5 py-2.5 text-sm text-ink focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine-soft"
+              >
+                <option value="">Random (assignment allowed types)</option>
+                {BUG_TYPE_LIST.map((b) => (
+                  <option key={b.key} value={b.key}>
+                    {b.label} only ({b.group})
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-ink-muted">
+                Choose a specific category (e.g. Logical bug only) to test strictly on that type.
+              </p>
+            </div>
+
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setRetakeTarget(null)}
+                onClick={() => {
+                  setRetakeTarget(null);
+                  setRetakeBugType('');
+                }}
                 className="rounded-xl border border-white/[0.1] px-4 py-2 text-sm text-ink-secondary hover:text-ink"
               >
                 Keep score
@@ -801,7 +836,7 @@ export function ReportPage() {
                 type="button"
                 disabled={retaking}
                 onClick={handleConfirmRetake}
-                className="rounded-xl bg-pine px-4 py-2 text-sm font-semibold text-[#04070d] hover:bg-pine-hover disabled:opacity-60"
+                className="rounded-xl bg-pink px-4 py-2 text-sm font-semibold text-white shadow-[0_0_20px_-6px_rgba(255,46,147,0.7)] hover:brightness-110 disabled:opacity-60"
               >
                 {retaking ? 'Resetting...' : 'Allow retake'}
               </button>

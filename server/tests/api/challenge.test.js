@@ -1,5 +1,6 @@
 const request = require('supertest');
 const app = require('../../src/app');
+const Challenge = require('../../src/models/Challenge');
 const {
   registerUser,
   authHeader,
@@ -132,5 +133,52 @@ describe('Challenges API', () => {
       .set(authHeader(studentB.token));
     expect(forbiddenStart.status).toBe(403);
     expect(forbiddenStart.body.code).toBe('FORBIDDEN');
+  });
+
+  test('faculty retake can force a specific bug type only without leaking it to the student', async () => {
+    const faculty = await registerUser(app, { role: 'faculty' });
+    const student = await registerUser(app, { role: 'student' });
+    const assignment = await createDbAssignment(faculty.user.id, {
+      studentIds: [student.user.id],
+      allowedBugTypes: ['syntax'],
+      allowFallback: true,
+    });
+    const submission = await createDbSubmission(student.user.id, assignment._id, {
+      source: SAMPLE_SOURCE,
+    });
+
+    // First attempt is syntax only
+    const first = await request(app)
+      .post(`/api/submissions/${submission._id}/challenges`)
+      .set(authHeader(student.token));
+    expect(first.status).toBe(201);
+
+    // Student cannot call retake
+    const studentRetake = await request(app)
+      .post(`/api/submissions/${submission._id}/retake`)
+      .set(authHeader(student.token))
+      .send({ preferredType: 'logical' });
+    expect(studentRetake.status).toBe(403);
+
+    // Faculty grants retake forcing logical bug only
+    const retake = await request(app)
+      .post(`/api/submissions/${submission._id}/retake`)
+      .set(authHeader(faculty.token))
+      .send({ preferredType: 'logical' });
+    expect(retake.status).toBe(200);
+    expect(retake.body.forcedBugType).toBe('logical');
+    expect(retake.body.clearedChallenges).toBe(1);
+
+    // Student regenerates challenge -> receives strictly logical, zero leak
+    const second = await request(app)
+      .post(`/api/submissions/${submission._id}/challenges`)
+      .set(authHeader(student.token));
+    expect(second.status).toBe(201);
+    expect(second.body.challenge.id).not.toBe(first.body.challenge.id);
+    expect(second.body.challenge.answerType).toBeUndefined();
+    expect(second.body.challenge.requestedType).toBeUndefined();
+
+    const saved = await Challenge.findById(second.body.challenge.id).select('+answerType');
+    expect(saved.answerType).toBe('logical');
   });
 });
