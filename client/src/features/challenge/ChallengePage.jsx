@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { apiRequest } from '../../api/client';
 import { BUG0_TYPES, BUG_TYPES, COLLEGE_JS_TYPES } from '../../constants/bugTypes';
 import { Timer } from '../../components/Timer';
+import { BugTypeInfo } from '../../components/BugTypeInfo';
 import {
   AlertIcon,
   ArrowLeftIcon,
@@ -481,11 +482,14 @@ export function ChallengePage() {
             {/* Right: Answer Form */}
             <aside className="space-y-4">
               <form onSubmit={handleSubmit} className={`${GLASS_CARD} space-y-5 p-6`}>
-                <div className="space-y-1">
-                  <h2 className="text-base font-semibold text-ink">Your diagnosis</h2>
-                  <p className="text-xs text-ink-muted">
-                    70 pts for the exact line · 30 pts for the bug type.
-                  </p>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <h2 className="text-base font-semibold text-ink">Your diagnosis</h2>
+                    <p className="text-xs text-ink-muted">
+                      70 pts for the exact line · 30 pts for the bug type.
+                    </p>
+                  </div>
+                  <BugTypeInfo label="Guide" compact />
                 </div>
 
                 {timeUp && (
