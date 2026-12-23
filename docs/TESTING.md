@@ -11,6 +11,31 @@ cd server
 npm test
 ```
 
+## Recorded Test Results
+
+### Run 1 — `2026-12-23` (initial run on Windows)
+- **Test Suites:** `9 passed, 1 failed, 10 total`
+- **Tests:** `58 passed, 6 failed, 64 total`
+- **Time:** `65.184 s`
+
+| Suite | Result | Notes |
+|---|---|---|
+| `tests/unit/astExtractor.test.js` | PASS | Babel parsing, function extraction, line accuracy |
+| `tests/unit/mutationService.test.js` | PASS | All 10 bug types, syntax skip-reparse, fallback |
+| `tests/unit/gradingService.test.js` | PASS | 70/30 scoring, skip, timeout, `isNeedsViva` |
+| `tests/api/auth.test.js` | PASS | Register, login, `/me`, token checks |
+| `tests/api/assignment.test.js` | PASS | Create, scoped list, join code, bug-type updates |
+| `tests/api/submission.test.js` | PASS | Type/size/syntax checks, `functionCount` |
+| `tests/api/challenge.test.js` | PASS | Generation, duplicate guard, override, atomic start |
+| `tests/api/attempt.test.js` | PASS | Submit, skip, timeout, unfair report, void |
+| `tests/api/report.test.js` | PASS | Summary counts, `needsViva`, voided excluded |
+| `tests/antiCheat/antiCheat.test.js` | FAIL *(6/6 setup timeout)* | `MongoMemoryServer: Instance failed to start within 10000ms` (Windows cold start, not a logic failure) |
+
+### Fixes & additions applied after Run 1
+- Updated `server/tests/setup.js` to use `instance: { launchTimeout: 30000 }` and `beforeAll(connectTestDB, 30000)` to eliminate the Windows cold-start timeout.
+- Added 1 API test in `server/tests/api/challenge.test.js` verifying faculty-forced bug-type retakes (bringing the suite to **65 total tests**).
+- **Pending local re-run:** run `cd server && npm test` and record the fresh post-fix output here.
+
 ## Test Suite Layout
 
 ```text

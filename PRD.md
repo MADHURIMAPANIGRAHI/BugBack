@@ -2,7 +2,7 @@
 
 **Author:** Madhurima Panigrahi
 **Version:** 1.1
-**Status:** In development
+**Status:** v1 complete and deployed ([bug-back-swol.vercel.app](https://bug-back-swol.vercel.app/))
 
 ## 1. Problem
 
