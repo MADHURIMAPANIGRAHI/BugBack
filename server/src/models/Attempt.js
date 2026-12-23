@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { BUG_TYPE_KEYS } = require('../constants/bugTypes');
 
 const attemptSchema = new mongoose.Schema(
   {
@@ -26,7 +27,7 @@ const attemptSchema = new mongoose.Schema(
     },
     chosenType: {
       type: String,
-      enum: ['boundary_operator', 'logical_operator', null],
+      enum: [...BUG_TYPE_KEYS, null],
       default: null,
     },
     status: {

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { BUG_TYPE_KEYS, DEFAULT_ALLOWED_BUG_TYPES } = require('../constants/bugTypes');
 
 const assignmentSchema = new mongoose.Schema(
   {
@@ -27,6 +28,19 @@ const assignmentSchema = new mongoose.Schema(
       unique: true,
       uppercase: true,
       trim: true,
+    },
+    allowedBugTypes: {
+      type: [String],
+      enum: BUG_TYPE_KEYS,
+      default: DEFAULT_ALLOWED_BUG_TYPES,
+      validate: {
+        validator: (arr) => Array.isArray(arr) && arr.length > 0,
+        message: 'At least one bug type must be selected',
+      },
+    },
+    allowFallback: {
+      type: Boolean,
+      default: true,
     },
     studentIds: [
       {

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { BUG_TYPE_KEYS } = require('../constants/bugTypes');
 
 const challengeSchema = new mongoose.Schema(
   {
@@ -45,9 +46,18 @@ const challengeSchema = new mongoose.Schema(
     },
     answerType: {
       type: String,
-      enum: ['boundary_operator', 'logical_operator'],
+      enum: BUG_TYPE_KEYS,
       required: true,
       select: false,
+    },
+    requestedType: {
+      type: String,
+      enum: [...BUG_TYPE_KEYS, null],
+      default: null,
+    },
+    usedFallback: {
+      type: Boolean,
+      default: false,
     },
     startedAt: {
       type: Date,
