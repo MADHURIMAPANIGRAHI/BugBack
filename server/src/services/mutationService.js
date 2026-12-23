@@ -1,5 +1,5 @@
 const { parseJavaScript, extractFunctions } = require('./astExtractor');
-const { BUG_TYPES } = require('../constants/bugTypes');
+const { BUG_TYPES, DEFAULT_ALLOWED_BUG_TYPES } = require('../constants/bugTypes');
 
 const LOGICAL_SWAPS = { '&&': '||', '||': '&&' };
 const BOUNDARY_SWAPS = { '<': '<=', '<=': '<', '>': '>=', '>=': '>' };
@@ -325,6 +325,80 @@ function collectReturnBugCandidates(source, fnInfo) {
   return candidates;
 }
 
+function collectArrayIndexCandidates(source, fnInfo) {
+  const candidates = [];
+
+  fnInfo.path.traverse({
+    BinaryExpression(nodePath) {
+      const { node } = nodePath;
+      if (node.operator !== '-') return;
+      if (node.right.type !== 'NumericLiteral' || node.right.value !== 1) return;
+      if (
+        node.left.type === 'MemberExpression' &&
+        !node.left.computed &&
+        node.left.property.type === 'Identifier' &&
+        node.left.property.name === 'length'
+      ) {
+        candidates.push({
+          type: 'array_index',
+          fnInfo,
+          start: node.left.end,
+          end: node.right.end,
+          original: source.slice(node.start, node.end),
+          replacement: '',
+          line: getLineNumberAt(source, node.left.end),
+        });
+      }
+    },
+    MemberExpression(nodePath) {
+      const { node } = nodePath;
+      if (!node.computed) return;
+      if (node.property.type !== 'NumericLiteral') return;
+      if (node.property.value !== 0 && node.property.value !== 1) return;
+
+      const replacement = node.property.value === 0 ? '1' : '0';
+      candidates.push({
+        type: 'array_index',
+        fnInfo,
+        start: node.property.start,
+        end: node.property.end,
+        original: String(node.property.value),
+        replacement,
+        line: getLineNumberAt(source, node.property.start),
+      });
+    },
+  });
+
+  return candidates;
+}
+
+function collectAsyncAwaitCandidates(source, fnInfo) {
+  if (!fnInfo.async) return [];
+  const candidates = [];
+
+  fnInfo.path.traverse({
+    AwaitExpression(nodePath) {
+      // Stay inside the target async function, don't cross into nested functions
+      if (nodePath.getFunctionParent() !== fnInfo.path) return;
+      const { node } = nodePath;
+      if (!node.argument) return;
+      if (node.loc.start.line !== node.argument.loc.start.line) return;
+
+      candidates.push({
+        type: 'async_await',
+        fnInfo,
+        start: node.start,
+        end: node.argument.start,
+        original: source.slice(node.start, node.argument.start),
+        replacement: '',
+        line: getLineNumberAt(source, node.start),
+      });
+    },
+  });
+
+  return candidates;
+}
+
 function collectCandidatesForType(source, fnInfo, bugType) {
   if (bugType === 'logical' || bugType === 'unit_boundary') {
     return collectLogicalAndBoundaryCandidates(source, fnInfo).filter((c) => c.type === bugType);
@@ -335,10 +409,12 @@ function collectCandidatesForType(source, fnInfo, bugType) {
   if (bugType === 'assignment_in_condition') return collectAssignmentInConditionCandidates(source, fnInfo);
   if (bugType === 'loop_bug') return collectLoopBugCandidates(source, fnInfo);
   if (bugType === 'return_bug') return collectReturnBugCandidates(source, fnInfo);
+  if (bugType === 'array_index') return collectArrayIndexCandidates(source, fnInfo);
+  if (bugType === 'async_await') return collectAsyncAwaitCandidates(source, fnInfo);
   return [];
 }
 
-function createMutation(source, { preferredType = null, allowedTypes = ['logical', 'unit_boundary'], allowFallback = true } = {}) {
+function createMutation(source, { preferredType = null, allowedTypes = DEFAULT_ALLOWED_BUG_TYPES, allowFallback = true } = {}) {
   const { functions } = extractFunctions(source);
   if (functions.length === 0) {
     return { ok: false, errorCode: 'NO_ELIGIBLE_FUNCTION', message: 'No eligible function found in uploaded file' };
