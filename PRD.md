@@ -52,7 +52,8 @@ flowchart TD
 | F2 | Create and join assignments | A valid code enrolls a student; an invalid code shows an error | Must |
 | F3 | Upload one `.js` file, up to 200 KB | Wrong type, size or syntax is rejected with a clear message | Must |
 | F4 | Extract functions with `@babel/parser` | A file with no eligible function is rejected | Must |
-| F5 | Swap `<` and `<=`, or `&&` and `\|\|` | Exactly one operator changes, line numbers stay the same and the code still parses | Must |
+| F5 | Plant one selected bug category (5 Bug0-inspired + 5 college-level JS bugs) | Exactly one mutation is applied, line numbers stay the same, and non-syntax mutations still parse | Must |
+| F5b | Faculty select allowed/preferred bug types | Faculty pick which bug type(s) to assign at assignment level (`syntax` commonly selected) or override per student before generating a challenge | Must |
 | F6 | Show only the changed function | The rest of the file is not sent with the challenge | Must |
 | F7 | Timed attempt of 180 seconds | The server rejects late and second submissions | Must |
 | F8 | Skip a challenge | Scores zero and is shown separately from a wrong answer | Should |
@@ -60,7 +61,28 @@ flowchart TD
 | F10 | Faculty report | Shows each student's score and status | Must |
 | F11 | Report an unfair bug | Student gives a reason; faculty can void the attempt | Should |
 | F12 | Demo sample file | A sample `.js` file in the repository works with the full flow | Should |
-| F13 | Remove an `await` as a third mutation | Passes its own unit tests | Could |
+| F13 | Remove an `await` as a mutation (`async_await`) | Included in the 10 supported bug types; passes its own unit tests | Should |
+
+### Supported Bug Types (5 Bug0-inspired + 5 College-Level JS Bugs)
+
+Because BugBack parses a single uploaded `.js` file safely without executing it, v1 supports **10 deterministic AST bug types** (inspired by [Bug0's 12 types of bugs](https://bug0.com/knowledge-base/types-of-bugs-in-software-testing) plus classic college-level JavaScript lab bugs):
+
+| # | Bug Type | Key | Group | Mutation Rule | Re-parse Check? |
+|---|---|---|---|---|---|
+| 1 | **Syntax bug** *(default/popular)* | `syntax` | Bug0 | Remove a single closing `)` or `}` | No (intentionally invalid syntax) |
+| 2 | **Logical bug** | `logical` | Bug0 | Swap `&&` ↔ `\|\|` | Yes |
+| 3 | **Unit-level / Boundary bug** | `unit_boundary` | Bug0 | Swap `<` ↔ `<=` or `>` ↔ `>=` | Yes |
+| 4 | **Functional bug** | `functional` | Bug0 | Flip `true` ↔ `false` or arithmetic `+` ↔ `-` | Yes |
+| 5 | **Data / Equality bug** | `data` | Bug0 | Swap `===` ↔ `!==` or `===` ↔ `==` | Yes |
+| 6 | **Assignment in condition** | `assignment_in_condition` | College JS | In `if`/`while`, swap `===`/`==` → `=` (simple identifier LHS only) | Yes |
+| 7 | **Loop bug** | `loop_bug` | College JS | In `for` loop, swap `i++` ↔ `i--`, `+=` ↔ `-=`, or `i = 0` → `i = 1` | Yes |
+| 8 | **Missing return value** | `return_bug` | College JS | Change `return expr;` → `return;` (returns `undefined`) | Yes |
+| 9 | **Array index / length bug** | `array_index` | College JS | Swap `arr.length - 1` ↔ `arr.length` or `[0]` ↔ `[1]` | Yes |
+| 10 | **Missing `await` bug** | `async_await` | College JS (F13) | Remove `await` inside an `async` function | Yes |
+
+If a student's file does not contain the chosen type, the server returns a clear `NO_ELIGIBLE_MUTATION` error (or falls back to another allowed type when `allowFallback` is enabled).
+
+**Out of scope for v1 (documented honestly):** UI/visual, performance, security (beyond basic equality coercion), compatibility, integration, usability, and regression bugs — these require a running browser/app, profiling, multiple modules, or git history.
 
 ### Result rules
 
@@ -83,9 +105,9 @@ samples/
 | Collection | Main fields |
 |---|---|
 | users | name, email, passwordHash, role |
-| assignments | facultyId, title, joinCode, studentIds |
+| assignments | facultyId, title, joinCode, allowedBugTypes, studentIds |
 | submissions | assignmentId, studentId, fileName, source |
-| challenges | submissionId, mutatedFunction, answerLine, answerType, startedAt, expiresAt |
+| challenges | submissionId, mutatedFunction, answerLine, answerType, requestedType, usedFallback, startedAt, expiresAt |
 | attempts | challengeId, chosenLine, chosenType, status, score, submittedAt, unfairReason |
 
 ### API
@@ -93,10 +115,11 @@ samples/
 | Endpoint | Purpose | Access |
 |---|---|---|
 | `POST /auth/register`, `POST /auth/login` | Accounts | Public |
-| `POST /assignments` | Create an assignment | Faculty |
+| `POST /assignments` | Create an assignment (with `allowedBugTypes`) | Faculty |
+| `PATCH /assignments/:id/bug-types` | Update allowed bug types for an assignment | Faculty (Owner) |
 | `POST /assignments/join` | Join by code | Student |
 | `POST /assignments/:id/submissions` | Upload code | Student |
-| `POST /submissions/:id/challenges` | Generate a challenge | Owner |
+| `POST /submissions/:id/challenges` | Generate a challenge (accepts optional `preferredType` override by faculty or uses assignment config) | Owner / Faculty |
 | `POST /challenges/:id/start` | Start the timer and return the changed function | Owner |
 | `POST /challenges/:id/attempts` | Submit or skip | Owner |
 | `POST /attempts/:id/report` | Report an unfair bug | Owner |

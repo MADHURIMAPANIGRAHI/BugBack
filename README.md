@@ -82,7 +82,8 @@ Students can submit code they cannot fully explain. A viva can reveal this, but 
 | Accounts and roles | Separate faculty and student access | Planned |
 | Join codes | Students join an assignment | Planned |
 | Safe upload | One `.js` file with type, size and syntax checks | Planned |
-| Bug planting | Swaps `<` / `<=` or `&&` / <code>&#124;&#124;</code> | Planned |
+| Bug planting | Plant one bug by type (5 Bug0-inspired + 5 classic college-level JS bugs) | Planned |
+| Faculty bug-type selector | Faculty choose allowed/preferred bug type per assignment or student (`syntax` highlighted) | Planned |
 | Timed attempt | 3 minutes, one submission, checked on the server | Planned |
 | Automatic grading | 70 points for the line, 30 for the bug type | Planned |
 | Faculty report | Scores and a needs-viva list | Planned |
@@ -200,6 +201,7 @@ TODO: two or three sentences on how Code0 helped and where you corrected it.
 
 - A student can compare the changed function with their original file.
 - A planted bug may not change the program's behaviour.
+- Single-file static AST can only plant code-level categories (the 10 supported Bug0 + college-level JS types). UI/visual, performance, security (beyond `===`→`==`), compatibility, integration, usability, and regression bugs from Bug0's 12 categories require a running app, multi-file context, or git history and are out of scope for v1.
 - Uploading a file does not prove who wrote it.
 - Anyone can register as faculty in this demo version.
 
