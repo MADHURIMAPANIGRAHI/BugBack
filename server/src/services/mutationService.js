@@ -72,6 +72,11 @@ function collectLogicalAndBoundaryCandidates(source, fnInfo) {
   return candidates;
 }
 
+function extractFunctionSlice(source, startLine, endLine) {
+  const lines = source.split(/\r?\n/);
+  return lines.slice(startLine - 1, endLine).join('\n');
+}
+
 function applyCandidate(source, candidate, shouldReparse = true) {
   const mutatedSource =
     source.slice(0, candidate.start) + candidate.replacement + source.slice(candidate.end);
@@ -80,13 +85,17 @@ function applyCandidate(source, candidate, shouldReparse = true) {
     parseJavaScript(mutatedSource);
   }
 
+  const startLine = candidate.fnInfo.startLine;
+  const endLine = candidate.fnInfo.endLine;
+
   return {
     mutatedSource,
+    mutatedFunction: extractFunctionSlice(mutatedSource, startLine, endLine),
     answerLine: candidate.line,
     answerType: candidate.type,
     functionName: candidate.fnInfo.name,
-    startLine: candidate.fnInfo.startLine,
-    endLine: candidate.fnInfo.endLine,
+    startLine,
+    endLine,
   };
 }
 
@@ -452,6 +461,7 @@ function createMutation(source, { preferredType = null, allowedTypes = DEFAULT_A
 module.exports = {
   findOperatorRange,
   getLineNumberAt,
+  extractFunctionSlice,
   applyCandidate,
   createMutation,
 };
