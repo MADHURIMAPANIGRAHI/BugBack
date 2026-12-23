@@ -141,3 +141,84 @@ export function EyeOffIcon(props) {
     </BaseIcon>
   );
 }
+
+export function PlusIcon(props) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M12 5v14M5 12h14" />
+    </BaseIcon>
+  );
+}
+
+export function UsersIcon(props) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </BaseIcon>
+  );
+}
+
+export function LayersIcon(props) {
+  return (
+    <BaseIcon {...props}>
+      <path d="m12 2 10 5-10 5L2 7l10-5Z" />
+      <path d="m2 17 10 5 10-5" />
+      <path d="m2 12 10 5 10-5" />
+    </BaseIcon>
+  );
+}
+
+export function BarChartIcon(props) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M3 3v18h18" />
+      <path d="M8 17v-5M13 17V9M18 17v-3" />
+    </BaseIcon>
+  );
+}
+
+export function SlidersIcon(props) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3" />
+      <path d="M2 14h4M10 8h4M18 16h4" />
+    </BaseIcon>
+  );
+}
+
+export function SearchIcon(props) {
+  return (
+    <BaseIcon {...props}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </BaseIcon>
+  );
+}
+
+export function XIcon(props) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M18 6 6 18M6 6l12 12" />
+    </BaseIcon>
+  );
+}
+
+export function ArrowRightIcon(props) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M5 12h14" />
+      <path d="m12 5 7 7-7 7" />
+    </BaseIcon>
+  );
+}
+
+export function MenuIcon(props) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </BaseIcon>
+  );
+}
