@@ -9,6 +9,7 @@ import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { FacultyDashboard } from './features/faculty/FacultyDashboard';
 import { ReportPage } from './features/faculty/ReportPage';
+import { StudentDashboard } from './features/student/StudentDashboard';
 
 const FULLSCREEN_ROUTES = ['/login', '/register'];
 
@@ -66,7 +67,7 @@ function AppShell() {
           path="/student"
           element={
             <ProtectedRoute role="student">
-              <ComingNext title="Student Dashboard" />
+              <StudentDashboard />
             </ProtectedRoute>
           }
         />
