@@ -10,6 +10,7 @@ import { RegisterPage } from './features/auth/RegisterPage';
 import { FacultyDashboard } from './features/faculty/FacultyDashboard';
 import { ReportPage } from './features/faculty/ReportPage';
 import { StudentDashboard } from './features/student/StudentDashboard';
+import { ChallengePage } from './features/challenge/ChallengePage';
 
 const FULLSCREEN_ROUTES = ['/login', '/register'];
 
@@ -75,7 +76,7 @@ function AppShell() {
           path="/challenges/:id"
           element={
             <ProtectedRoute role="student">
-              <ComingNext title="Timed Challenge" />
+              <ChallengePage />
             </ProtectedRoute>
           }
         />
