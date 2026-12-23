@@ -7,6 +7,7 @@ const authRoutes = require('./routes/authRoutes');
 const assignmentRoutes = require('./routes/assignmentRoutes');
 const submissionRoutes = require('./routes/submissionRoutes');
 const challengeRoutes = require('./routes/challengeRoutes');
+const attemptRoutes = require('./routes/attemptRoutes');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
 
@@ -40,6 +41,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/assignments', assignmentRoutes);
 app.use('/api', submissionRoutes);
 app.use('/api', challengeRoutes);
+app.use('/api', attemptRoutes);
 
 // 404 and centralized error handler (must be last)
 app.use(notFound);
