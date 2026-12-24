@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
@@ -14,6 +15,8 @@ import { ChallengePage } from './features/challenge/ChallengePage';
 
 const FULLSCREEN_ROUTES = ['/login', '/register'];
 
+const API_BASE = import.meta.env.VITE_API_URL || '/api';
+
 function HomeRoute() {
   const { user, loading } = useAuth();
   if (loading) return null;
@@ -21,17 +24,6 @@ function HomeRoute() {
     return <Navigate to={user.role === 'faculty' ? '/faculty' : '/student'} replace />;
   }
   return <LandingPage />;
-}
-
-function ComingNext({ title }) {
-  return (
-    <main className="mx-auto max-w-5xl px-5 py-12">
-      <div className="rounded-xl border border-line bg-surface p-8">
-        <h1 className="text-xl font-semibold text-ink">{title}</h1>
-        <p className="mt-2 text-sm text-ink-muted">Page will be wired in the next build step.</p>
-      </div>
-    </main>
-  );
 }
 
 function AppShell() {
@@ -87,6 +79,11 @@ function AppShell() {
 }
 
 export default function App() {
+  // Warm up the serverless backend & MongoDB connection while the user reads or types login details
+  useEffect(() => {
+    fetch(`${API_BASE}/health`).catch(() => {});
+  }, []);
+
   return (
     <BrowserRouter>
       <AuthProvider>

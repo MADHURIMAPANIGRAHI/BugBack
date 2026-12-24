@@ -118,8 +118,14 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-lg bg-pine px-4 py-3 text-[15px] font-semibold text-[#04070d] shadow-[0_0_22px_-6px_rgba(0,166,230,0.6)] transition-all hover:bg-pine-hover disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-pine px-4 py-3 text-[15px] font-semibold text-[#04070d] shadow-[0_0_22px_-6px_rgba(0,166,230,0.6)] transition-all hover:bg-pine-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
+              {submitting && (
+                <span
+                  aria-hidden="true"
+                  className="h-4 w-4 animate-spin rounded-full border-2 border-[#04070d]/30 border-t-[#04070d]"
+                />
+              )}
               {submitting ? 'Signing in...' : 'Continue'}
             </button>
           </form>
