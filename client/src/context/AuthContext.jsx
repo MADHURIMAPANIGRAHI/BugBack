@@ -60,11 +60,11 @@ export function AuthProvider({ children }) {
     [saveSession]
   );
 
-  const register = useCallback(
-    async ({ name, email, password, role }) => {
-      const data = await apiRequest('/auth/register', {
+  const loginWithGoogle = useCallback(
+    async ({ credential }) => {
+      const data = await apiRequest('/auth/google', {
         method: 'POST',
-        body: { name, email, password, role },
+        body: { credential },
         token: null,
       });
       saveSession(data.token, data.user);
@@ -73,6 +73,30 @@ export function AuthProvider({ children }) {
     [saveSession]
   );
 
+  const register = useCallback(
+    async ({ name, email, password, role }) => {
+      const data = await apiRequest('/auth/register', {
+        method: 'POST',
+        body: { name, email, password, role },
+        token: null,
+      });
+      // If email verification is required, do not save a session token yet
+      if (data.token) {
+        saveSession(data.token, data.user);
+      }
+      return data;
+    },
+    [saveSession]
+  );
+
+  const resendVerification = useCallback(async ({ email }) => {
+    return apiRequest('/auth/resend-verification', {
+      method: 'POST',
+      body: { email },
+      token: null,
+    });
+  }, []);
+
   const logout = useCallback(() => {
     setStoredToken(null);
     setToken(null);
@@ -80,8 +104,17 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, token, loading, login, register, logout }),
-    [user, token, loading, login, register, logout]
+    () => ({
+      user,
+      token,
+      loading,
+      login,
+      loginWithGoogle,
+      register,
+      resendVerification,
+      logout,
+    }),
+    [user, token, loading, login, loginWithGoogle, register, resendVerification, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

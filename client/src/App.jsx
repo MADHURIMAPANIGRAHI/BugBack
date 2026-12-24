@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -8,12 +9,14 @@ import { ScrollProgress } from './components/ScrollProgress';
 import { LandingPage } from './features/landing/LandingPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
+import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
 import { FacultyDashboard } from './features/faculty/FacultyDashboard';
 import { ReportPage } from './features/faculty/ReportPage';
 import { StudentDashboard } from './features/student/StudentDashboard';
 import { ChallengePage } from './features/challenge/ChallengePage';
 
-const FULLSCREEN_ROUTES = ['/login', '/register'];
+const FULLSCREEN_ROUTES = ['/login', '/register', '/verify-email'];
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
@@ -39,6 +42,7 @@ function AppShell() {
         <Route path="/" element={<HomeRoute />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
 
         <Route
           path="/faculty"
@@ -84,11 +88,17 @@ export default function App() {
     fetch(`${API_BASE}/health`).catch(() => {});
   }, []);
 
-  return (
+  const tree = (
     <BrowserRouter>
       <AuthProvider>
         <AppShell />
       </AuthProvider>
     </BrowserRouter>
+  );
+
+  return GOOGLE_CLIENT_ID ? (
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>{tree}</GoogleOAuthProvider>
+  ) : (
+    tree
   );
 }

@@ -12,6 +12,12 @@ export class ApiError extends Error {
 const FRIENDLY_ERROR_MESSAGES = {
   UNAUTHORIZED: 'Your session expired. Please sign in again.',
   INVALID_TOKEN: 'Your session is no longer valid. Please sign in again.',
+  SESSION_REVOKED: 'Your session has ended. Please sign in again.',
+  EMAIL_NOT_VERIFIED: 'Please verify your email address before signing in.',
+  INVALID_VERIFICATION_TOKEN: 'This verification link is invalid, expired, or already used.',
+  INVALID_GOOGLE_TOKEN: 'Google sign-in could not be verified. Please try again.',
+  GOOGLE_EMAIL_NOT_VERIFIED: 'Your Google account email must be verified.',
+  GOOGLE_AUTH_UNAVAILABLE: 'Google Sign-In is not configured on the server yet.',
   FORBIDDEN: 'You do not have permission to perform this action.',
   NOT_FOUND: 'The requested item could not be found. It may have been removed.',
   EMAIL_EXISTS: 'An account with this email already exists. Try signing in instead.',

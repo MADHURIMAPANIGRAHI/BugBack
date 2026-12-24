@@ -2,16 +2,20 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { AuthVisualPane } from '../../components/AuthVisualPane';
+import { GoogleSignInButton } from '../../components/GoogleSignInButton';
 import { AlertIcon, ArrowLeftIcon, EyeIcon, EyeOffIcon } from '../../components/Icons';
 
 export function LoginPage() {
-  const { user, login } = useAuth();
+  const { user, login, loginWithGoogle, resendVerification } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendNote, setResendNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   if (user) {
@@ -21,14 +25,46 @@ export function LoginPage() {
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
+    setNeedsVerification(false);
+    setResendNote('');
     setSubmitting(true);
     try {
       const signedIn = await login({ email: email.trim(), password });
       navigate(signedIn.role === 'faculty' ? '/faculty' : '/student', { replace: true });
     } catch (err) {
       setError(err.message || 'Could not sign in. Please check your credentials.');
+      if (err.code === 'EMAIL_NOT_VERIFIED') {
+        setNeedsVerification(true);
+      }
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleGoogleSuccess(credential) {
+    setError('');
+    setNeedsVerification(false);
+    setSubmitting(true);
+    try {
+      const signedIn = await loginWithGoogle({ credential });
+      navigate(signedIn.role === 'faculty' ? '/faculty' : '/student', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Google sign-in failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleResend() {
+    setResendNote('');
+    setResending(true);
+    try {
+      const data = await resendVerification({ email: email.trim() });
+      setResendNote(data.message || 'Verification email sent.');
+    } catch (err) {
+      setError(err.message || 'Could not resend verification email.');
+    } finally {
+      setResending(false);
     }
   }
 
@@ -62,10 +98,31 @@ export function LoginPage() {
             {error && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 rounded-lg border border-danger-border bg-danger-soft px-3.5 py-3 text-sm text-danger"
+                className="space-y-2 rounded-lg border border-danger-border bg-danger-soft px-3.5 py-3 text-sm text-danger"
               >
-                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{error}</span>
+                <div className="flex items-start gap-2.5">
+                  <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{error}</span>
+                </div>
+                {needsVerification && (
+                  <button
+                    type="button"
+                    disabled={resending}
+                    onClick={handleResend}
+                    className="ml-6 text-xs font-medium text-pine hover:underline disabled:opacity-60"
+                  >
+                    {resending ? 'Sending link...' : 'Resend verification email'}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {resendNote && (
+              <div
+                role="status"
+                className="rounded-lg border border-pine-border bg-pine-soft px-3.5 py-2.5 text-xs text-pine"
+              >
+                {resendNote}
               </div>
             )}
 
@@ -129,6 +186,14 @@ export function LoginPage() {
               {submitting ? 'Signing in...' : 'Continue'}
             </button>
           </form>
+
+          <div className="mt-5">
+            <GoogleSignInButton
+              onSuccess={handleGoogleSuccess}
+              onError={(msg) => setError(msg)}
+              text="signin_with"
+            />
+          </div>
 
           <p className="mt-7 text-center text-sm text-ink-muted">
             New to BugBack?{' '}
