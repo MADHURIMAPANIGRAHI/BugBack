@@ -31,10 +31,28 @@ npm test
 | `tests/api/report.test.js` | PASS | Summary counts, `needsViva`, voided excluded |
 | `tests/antiCheat/antiCheat.test.js` | FAIL *(6/6 setup timeout)* | `MongoMemoryServer: Instance failed to start within 10000ms` (Windows cold start, not a logic failure) |
 
-### Fixes & additions applied after Run 1
+### Run 2 — `2026-12-24` (final verified run — all green ✅)
+- **Test Suites:** `10 passed, 10 total`
+- **Tests:** `75 passed, 75 total`
+- **Time:** `102.307 s`
+
+| Suite | Result |
+|---|---|
+| `tests/unit/astExtractor.test.js` | PASS |
+| `tests/unit/mutationService.test.js` | PASS |
+| `tests/unit/gradingService.test.js` | PASS |
+| `tests/api/auth.test.js` | PASS |
+| `tests/api/assignment.test.js` | PASS |
+| `tests/api/submission.test.js` | PASS |
+| `tests/api/challenge.test.js` | PASS |
+| `tests/api/attempt.test.js` | PASS |
+| `tests/api/report.test.js` | PASS |
+| `tests/antiCheat/antiCheat.test.js` | PASS |
+
+### Fixes applied after Run 1
 - Updated `server/tests/setup.js` to use `instance: { launchTimeout: 30000 }` and `beforeAll(connectTestDB, 30000)` to eliminate the Windows cold-start timeout.
-- Added 1 API test in `server/tests/api/challenge.test.js` verifying faculty-forced bug-type retakes (bringing the suite to **65 total tests**).
-- **Pending local re-run:** run `cd server && npm test` and record the fresh post-fix output here.
+- Added tests for faculty-forced retakes (`challenge.test.js`), email verification & Google/revocation guards (`auth.test.js`), and JSX/expanded mutation rules (`mutationService.test.js`).
+- Added a post-mutation parse-failure guarantee for intentional `syntax` mutations so non-strict duplicate parameters can never slip through un-broken.
 
 ## Test Suite Layout
 

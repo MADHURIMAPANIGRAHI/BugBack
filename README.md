@@ -92,8 +92,8 @@ Students can submit code they cannot fully explain. A viva can reveal this, but 
 |---|---|---|
 | Accounts and roles | Email/password with Gmail SMTP verification links + Continue with Google (`google-auth-library`), separate faculty and student roles | Done |
 | Join codes | Students join an assignment | Done |
-| Safe upload | One `.js` file with type, size and syntax checks | Done |
-| Bug planting | Plant one bug by type (5 [Bug0](https://bug0.com/knowledge-base/types-of-bugs-in-software-testing) code-level categories + 5 classic college-level JS bugs) | Done |
+| Safe upload | One `.js` or `.jsx` file (or pasted code) with type, size, and syntax checks | Done |
+| Bug planting | Randomly plants bugs across 10 categories (5 [Bug0](https://bug0.com/knowledge-base/types-of-bugs-in-software-testing) code-level + 5 college-level JS & JSX rules) | Done |
 | Faculty bug-type selector | Faculty choose allowed/preferred bug types per assignment or student (with syntax bugs highlighted as the popular default) | Done |
 | Timed attempt | 3 minutes, one submission, checked on the server | Done |
 | Automatic grading | 70 points for the line, 30 for the bug type | Done |
@@ -245,8 +245,8 @@ cd server && npm test
 ```
 
 The backend suite contains **10 Jest test suites** (unit, API integration, and anti-cheat tests using `Supertest` and `mongodb-memory-server`):
-- Initial run passed **9/10 suites (58/64 tests)** immediately; the remaining `antiCheat` suite hit a 10s Windows cold-start timeout in `mongodb-memory-server`, which was fixed by increasing `launchTimeout` to `30s` in `server/tests/setup.js`.
-- Added an API test for faculty-forced retake bug types (`server/tests/api/challenge.test.js`, **65 total tests**).
+- **Latest verified run (`2026-12-24`):** **`10/10 suites passed · 75/75 tests passed`** (`102.307 s`).
+- Covers AST extraction, all 10 JS/JSX mutation categories + fallback/randomness, 70/30 grading, auth + email verification + session revocation, uploads, multi-question challenges, targeted retakes, faculty report, and all anti-cheat checks.
 
 Full layout and manual walkthrough: [docs/TESTING.md](docs/TESTING.md).
 

@@ -143,7 +143,7 @@ Joins an assignment using its `joinCode` (`$addToSet` prevents duplicates).
 ## Submissions
 
 ### `POST /api/assignments/:id/submissions` *(enrolled student only)*
-Uploads a single `.js` file via `multipart/form-data` under field name `file` (max 200 KB, stored in memory, never executed). Validates UTF-8 content, Babel syntax, and at least one block-bodied function.
+Uploads a single `.js` or `.jsx` file via `multipart/form-data` under field name `file` (max 200 KB, stored in memory, never executed). Validates UTF-8 content, Babel JS/JSX syntax, and at least one block-bodied function.
 
 **Response `201`:**
 ```json

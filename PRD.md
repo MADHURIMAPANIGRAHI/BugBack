@@ -121,7 +121,7 @@ samples/
 | `POST /assignments` | Create an assignment (with `allowedBugTypes`) | Faculty |
 | `PATCH /assignments/:id/bug-types` | Update allowed bug types for an assignment | Faculty (Owner) |
 | `POST /assignments/join` | Join by code | Student |
-| `POST /assignments/:id/submissions` | Upload code | Student |
+| `POST /assignments/:id/submissions` | Upload `.js` / `.jsx` code (file or pasted) | Student |
 | `POST /submissions/:id/challenges` | Generate a challenge (accepts optional `preferredType` override by faculty or uses assignment config) | Owner / Faculty |
 | `POST /challenges/:id/start` | Start the timer and return the changed function | Owner |
 | `POST /challenges/:id/attempts` | Submit or skip | Owner |
