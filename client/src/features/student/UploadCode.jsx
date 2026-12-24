@@ -12,7 +12,8 @@ function formatBytes(bytes) {
 function normalizeJsFilename(raw) {
   const trimmed = raw.trim() || 'pasted.js';
   const safe = trimmed.replace(/[^\w.-]/g, '_');
-  return safe.toLowerCase().endsWith('.js') ? safe : `${safe}.js`;
+  const lower = safe.toLowerCase();
+  return lower.endsWith('.js') || lower.endsWith('.jsx') ? safe : `${safe}.js`;
 }
 
 export function UploadCode({ assignmentId, onUploaded }) {
@@ -41,9 +42,10 @@ export function UploadCode({ assignmentId, onUploaded }) {
     setError('');
     setSuccess('');
     if (!candidate) return;
-    if (!candidate.name.toLowerCase().endsWith('.js')) {
+    const lowerName = candidate.name.toLowerCase();
+    if (!lowerName.endsWith('.js') && !lowerName.endsWith('.jsx')) {
       setFile(null);
-      setError('Only .js JavaScript files are allowed.');
+      setError('Only .js and .jsx files are allowed.');
       return;
     }
     if (candidate.size === 0) {
@@ -178,10 +180,10 @@ export function UploadCode({ assignmentId, onUploaded }) {
             <input
               ref={inputRef}
               type="file"
-              accept=".js,text/javascript,application/javascript"
+              accept=".js,.jsx,text/javascript,application/javascript"
               onChange={(e) => validateAndSelect(e.target.files?.[0])}
               className="sr-only"
-              aria-label="Choose a JavaScript file to upload"
+              aria-label="Choose a JavaScript or JSX file to upload"
             />
 
             <span
@@ -195,11 +197,11 @@ export function UploadCode({ assignmentId, onUploaded }) {
             </span>
 
             <p className="text-sm font-medium text-ink">
-              Drop your <span className="font-mono text-pine">.js</span> file here, or click to
-              browse
+              Drop your <span className="font-mono text-pine">.js</span> or{' '}
+              <span className="font-mono text-pine">.jsx</span> file here, or click to browse
             </p>
             <p className="mt-1 text-xs text-ink-muted">
-              Max 200 KB · Must be valid JS with at least one function block · Never executed
+              Max 200 KB · Must be valid JS/JSX with at least one function block · Never executed
             </p>
           </div>
 

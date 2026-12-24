@@ -13,8 +13,8 @@ const storage = multer.memoryStorage();
 
 function fileFilter(req, file, cb) {
   const ext = path.extname(file.originalname || '').toLowerCase();
-  if (ext !== '.js') {
-    return cb(new AppError(400, 'INVALID_FILE_TYPE', 'Only .js JavaScript files are allowed'));
+  if (ext !== '.js' && ext !== '.jsx') {
+    return cb(new AppError(400, 'INVALID_FILE_TYPE', 'Only .js and .jsx files are allowed'));
   }
   return cb(null, true);
 }

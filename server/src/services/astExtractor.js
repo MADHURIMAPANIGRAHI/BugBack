@@ -5,7 +5,7 @@ function parseJavaScript(source) {
   return parser.parse(source, {
     sourceType: 'unambiguous',
     errorRecovery: false,
-    plugins: ['optionalChaining', 'nullishCoalescingOperator'],
+    plugins: ['jsx', 'optionalChaining', 'nullishCoalescingOperator'],
   });
 }
 

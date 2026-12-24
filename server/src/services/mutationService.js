@@ -1,9 +1,10 @@
 const { parseJavaScript, extractFunctions } = require('./astExtractor');
 const { BUG_TYPES, DEFAULT_ALLOWED_BUG_TYPES } = require('../constants/bugTypes');
 
-const LOGICAL_SWAPS = { '&&': '||', '||': '&&' };
+const LOGICAL_SWAPS = { '&&': '||', '||': '&&', '??': '||' };
 const BOUNDARY_SWAPS = { '<': '<=', '<=': '<', '>': '>=', '>=': '>' };
-const FUNCTIONAL_OP_SWAPS = { '+': '-', '-': '+' };
+const FUNCTIONAL_OP_SWAPS = { '+': '-', '-': '+', '*': '/', '/': '*' };
+const FUNCTIONAL_ASSIGN_SWAPS = { '+=': '-=', '-=': '+=' };
 const DATA_SWAPS = { '===': '==', '!==': '===', '==': '===', '!=': '!==' };
 
 // Finds the exact operator index between left.end and right.start so strings/comments are ignored
@@ -50,6 +51,86 @@ function collectLogicalAndBoundaryCandidates(source, fnInfo) {
         replacement,
         line: getLineNumberAt(source, range.start),
       });
+    },
+    UnaryExpression(nodePath) {
+      const { node } = nodePath;
+      if (node.operator !== '!' || !node.prefix) return;
+      if (typeof node.start !== 'number' || !node.argument || typeof node.argument.start !== 'number') return;
+      if (source[node.start] !== '!') return;
+      // Avoid touching double-bang '!!x'
+      if (source[node.start + 1] === '!') return;
+
+      candidates.push({
+        type: 'logical',
+        fnInfo,
+        start: node.start,
+        end: node.start + 1,
+        original: '!',
+        replacement: '',
+        line: getLineNumberAt(source, node.start),
+      });
+    },
+    BreakStatement(nodePath) {
+      const { node } = nodePath;
+      if (node.label || typeof node.start !== 'number') return;
+      if (source.slice(node.start, node.start + 5) !== 'break') return;
+      candidates.push({
+        type: 'logical',
+        fnInfo,
+        start: node.start,
+        end: node.start + 5,
+        original: 'break',
+        replacement: 'continue',
+        line: getLineNumberAt(source, node.start),
+      });
+    },
+    ContinueStatement(nodePath) {
+      const { node } = nodePath;
+      if (node.label || typeof node.start !== 'number') return;
+      if (source.slice(node.start, node.start + 8) !== 'continue') return;
+      candidates.push({
+        type: 'logical',
+        fnInfo,
+        start: node.start,
+        end: node.start + 8,
+        original: 'continue',
+        replacement: 'break',
+        line: getLineNumberAt(source, node.start),
+      });
+    },
+    CallExpression(nodePath) {
+      const { node } = nodePath;
+      if (node.callee && node.callee.type === 'MemberExpression' && !node.callee.computed) {
+        const method = node.callee.property && node.callee.property.name;
+        // .trim() -> drop call (whitespace-only boundary bug)
+        if (method === 'trim' && node.arguments.length === 0) {
+          candidates.push({
+            type: 'unit_boundary',
+            fnInfo,
+            start: node.callee.object.end,
+            end: node.end,
+            original: source.slice(node.callee.object.end, node.end),
+            replacement: '',
+            line: getLineNumberAt(source, node.callee.property.start),
+          });
+        }
+        // Math.trunc(x) -> Math.floor(x) (negative rounding boundary bug)
+        if (
+          node.callee.object &&
+          node.callee.object.name === 'Math' &&
+          method === 'trunc'
+        ) {
+          candidates.push({
+            type: 'unit_boundary',
+            fnInfo,
+            start: node.callee.property.start,
+            end: node.callee.property.end,
+            original: 'trunc',
+            replacement: 'floor',
+            line: getLineNumberAt(source, node.callee.property.start),
+          });
+        }
+      }
     },
     BinaryExpression(nodePath) {
       const replacement = BOUNDARY_SWAPS[nodePath.node.operator];
@@ -133,6 +214,101 @@ function collectFunctionalCandidates(source, fnInfo) {
         line: getLineNumberAt(source, range.start),
       });
     },
+    AssignmentExpression(nodePath) {
+      const replacement = FUNCTIONAL_ASSIGN_SWAPS[nodePath.node.operator];
+      if (!replacement) return;
+      const range = findOperatorRange(source, nodePath.node);
+      if (!range) return;
+      candidates.push({
+        type: 'functional',
+        fnInfo,
+        start: range.start,
+        end: range.end,
+        original: nodePath.node.operator,
+        replacement,
+        line: getLineNumberAt(source, range.start),
+      });
+    },
+    NullLiteral(nodePath) {
+      const { node } = nodePath;
+      if (typeof node.start !== 'number' || typeof node.end !== 'number') return;
+      candidates.push({
+        type: 'functional',
+        fnInfo,
+        start: node.start,
+        end: node.end,
+        original: 'null',
+        replacement: 'undefined',
+        line: getLineNumberAt(source, node.start),
+      });
+    },
+    UpdateExpression(nodePath) {
+      const { node, parent } = nodePath;
+      if (parent && parent.type === 'ForStatement') return;
+      if (node.operator !== '++' && node.operator !== '--') return;
+      const text = source.slice(node.start, node.end);
+      const localIdx = text.indexOf(node.operator);
+      if (localIdx === -1) return;
+      const start = node.start + localIdx;
+      candidates.push({
+        type: 'functional',
+        fnInfo,
+        start,
+        end: start + 2,
+        original: node.operator,
+        replacement: node.operator === '++' ? '--' : '++',
+        line: getLineNumberAt(source, start),
+      });
+    },
+    JSXAttribute(nodePath) {
+      const { node } = nodePath;
+      // Boolean prop as string: disabled={false} -> disabled="false"
+      if (
+        node.value &&
+        node.value.type === 'JSXExpressionContainer' &&
+        node.value.expression &&
+        node.value.expression.type === 'BooleanLiteral'
+      ) {
+        const val = node.value.expression.value ? 'true' : 'false';
+        candidates.push({
+          type: 'functional',
+          fnInfo,
+          start: node.value.start,
+          end: node.value.end,
+          original: source.slice(node.value.start, node.value.end),
+          replacement: `"${val}"`,
+          line: getLineNumberAt(source, node.value.start),
+        });
+      }
+    },
+    MemberExpression(nodePath) {
+      const { node } = nodePath;
+      if (node.computed || !node.property) return;
+      // event.currentTarget -> event.target
+      if (node.property.name === 'currentTarget') {
+        candidates.push({
+          type: 'functional',
+          fnInfo,
+          start: node.property.start,
+          end: node.property.end,
+          original: 'currentTarget',
+          replacement: 'target',
+          line: getLineNumberAt(source, node.property.start),
+        });
+      }
+      // .replaceAll( -> .replace(
+      if (node.property.name === 'replaceAll') {
+        candidates.push({
+          type: 'functional',
+          fnInfo,
+          start: node.property.start,
+          end: node.property.end,
+          original: 'replaceAll',
+          replacement: 'replace',
+          line: getLineNumberAt(source, node.property.start),
+        });
+      }
+    },
   });
 
   return candidates;
@@ -199,11 +375,98 @@ function collectSyntaxCandidates(source, fnInfo) {
         line: getLineNumberAt(source, closeIndex),
       });
     },
+    WhileStatement(nodePath) {
+      const { test } = nodePath.node;
+      if (!test || typeof test.end !== 'number') return;
+      const slice = source.slice(test.end, Math.min(test.end + 10, source.length));
+      const localIndex = slice.indexOf(')');
+      if (localIndex === -1) return;
+      const closeIndex = test.end + localIndex;
+      candidates.push({
+        type: 'syntax',
+        fnInfo,
+        start: closeIndex,
+        end: closeIndex + 1,
+        original: ')',
+        replacement: '',
+        line: getLineNumberAt(source, closeIndex),
+      });
+    },
+    ForStatement(nodePath) {
+      const { update, test } = nodePath.node;
+      const anchor = update || test;
+      if (!anchor || typeof anchor.end !== 'number') return;
+      const slice = source.slice(anchor.end, Math.min(anchor.end + 10, source.length));
+      const localIndex = slice.indexOf(')');
+      if (localIndex === -1) return;
+      const closeIndex = anchor.end + localIndex;
+      candidates.push({
+        type: 'syntax',
+        fnInfo,
+        start: closeIndex,
+        end: closeIndex + 1,
+        original: ')',
+        replacement: '',
+        line: getLineNumberAt(source, closeIndex),
+      });
+    },
+    StringLiteral(nodePath) {
+      const { node } = nodePath;
+      if (typeof node.start !== 'number' || typeof node.end !== 'number') return;
+      if (node.loc && node.loc.start.line !== node.loc.end.line) return;
+      const quote = source[node.end - 1];
+      if (quote !== '"' && quote !== "'") return;
+      // Unterminated string literal: remove closing quote
+      candidates.push({
+        type: 'syntax',
+        fnInfo,
+        start: node.end - 1,
+        end: node.end,
+        original: quote,
+        replacement: '',
+        line: getLineNumberAt(source, node.end - 1),
+      });
+    },
+    VariableDeclarator(nodePath) {
+      const { node, parent } = nodePath;
+      if (!parent || parent.kind !== 'const' || !node.init) return;
+      if (typeof node.id.end !== 'number' || typeof node.init.end !== 'number') return;
+      // Missing initializer in const declaration: `const x = value` -> `const x`
+      candidates.push({
+        type: 'syntax',
+        fnInfo,
+        start: node.id.end,
+        end: node.init.end,
+        original: source.slice(node.id.end, node.init.end),
+        replacement: '',
+        line: getLineNumberAt(source, node.id.end),
+      });
+    },
   });
 
-  // Fallback: closing '}' of the function body itself
+  // Duplicate parameter name (e.g. function greet(name) -> function greet(name, name))
+  if (
+    fnInfo.path.node &&
+    Array.isArray(fnInfo.path.node.params) &&
+    fnInfo.path.node.params.length >= 1
+  ) {
+    const firstParam = fnInfo.path.node.params[0];
+    if (firstParam.type === 'Identifier' && typeof firstParam.end === 'number') {
+      candidates.push({
+        type: 'syntax',
+        fnInfo,
+        start: firstParam.end,
+        end: firstParam.end,
+        original: firstParam.name,
+        replacement: `, ${firstParam.name}`,
+        line: getLineNumberAt(source, firstParam.end),
+      });
+    }
+  }
+
+  // Fallback: closing '}' of the function body (Unexpected end of input)
   const bodyEnd = fnInfo.end - 1;
-  if (candidates.length === 0 && source[bodyEnd] === '}') {
+  if (source[bodyEnd] === '}') {
     candidates.push({
       type: 'syntax',
       fnInfo,
@@ -224,11 +487,27 @@ function collectAssignmentInConditionCandidates(source, fnInfo) {
   fnInfo.path.traverse({
     BinaryExpression(nodePath) {
       const { node, parent, parentKey } = nodePath;
-      if (parentKey !== 'test') return;
-      if (!parent || (parent.type !== 'IfStatement' && parent.type !== 'WhileStatement')) return;
+      const isCondition =
+        (parentKey === 'test' &&
+          parent &&
+          (parent.type === 'IfStatement' ||
+            parent.type === 'WhileStatement' ||
+            parent.type === 'DoWhileStatement' ||
+            parent.type === 'ForStatement')) ||
+        (parent &&
+          (parent.type === 'ArrowFunctionExpression' || parent.type === 'ReturnStatement') &&
+          nodePath.findParent(
+            (p) =>
+              p.isCallExpression() &&
+              p.node.callee &&
+              p.node.callee.property &&
+              (p.node.callee.property.name === 'find' ||
+                p.node.callee.property.name === 'filter')
+          ));
+      if (!isCondition) return;
       if (node.operator !== '===' && node.operator !== '==') return;
-      // Only mutate when LHS is a plain variable so assignment stays valid JS
-      if (node.left.type !== 'Identifier') return;
+      // Only mutate when LHS is a valid assignment target so output remains valid JS
+      if (node.left.type !== 'Identifier' && node.left.type !== 'MemberExpression') return;
 
       const range = findOperatorRange(source, node);
       if (!range) return;
@@ -299,6 +578,103 @@ function collectLoopBugCandidates(source, fnInfo) {
               line: getLineNumberAt(source, decl.init.start),
             });
           }
+          // Reverse loop off-by-one: arr.length - 1 -> arr.length
+          if (
+            decl.init &&
+            decl.init.type === 'BinaryExpression' &&
+            decl.init.operator === '-' &&
+            decl.init.right.type === 'NumericLiteral' &&
+            decl.init.right.value === 1 &&
+            decl.init.left.type === 'MemberExpression' &&
+            decl.init.left.property &&
+            decl.init.left.property.name === 'length'
+          ) {
+            candidates.push({
+              type: 'loop_bug',
+              fnInfo,
+              start: decl.init.left.end,
+              end: decl.init.right.end,
+              original: source.slice(decl.init.left.end, decl.init.right.end),
+              replacement: '',
+              line: getLineNumberAt(source, decl.init.left.end),
+            });
+          }
+        });
+      }
+
+      if (nodePath.node.test && nodePath.node.test.type === 'BinaryExpression') {
+        const testSwap = BOUNDARY_SWAPS[nodePath.node.test.operator];
+        if (testSwap) {
+          const range = findOperatorRange(source, nodePath.node.test);
+          if (range) {
+            candidates.push({
+              type: 'loop_bug',
+              fnInfo,
+              start: range.start,
+              end: range.end,
+              original: nodePath.node.test.operator,
+              replacement: testSwap,
+              line: getLineNumberAt(source, range.start),
+            });
+          }
+        }
+      }
+    },
+    WhileStatement(nodePath) {
+      nodePath.traverse({
+        UpdateExpression(upPath) {
+          const { node } = upPath;
+          if (node.operator !== '++' && node.operator !== '--') return;
+          const text = source.slice(node.start, node.end);
+          const localIdx = text.indexOf(node.operator);
+          if (localIdx === -1) return;
+          const start = node.start + localIdx;
+          candidates.push({
+            type: 'loop_bug',
+            fnInfo,
+            start,
+            end: start + 2,
+            original: node.operator,
+            replacement: node.operator === '++' ? '--' : '++',
+            line: getLineNumberAt(source, start),
+          });
+        },
+        AssignmentExpression(asPath) {
+          const replacement = FUNCTIONAL_ASSIGN_SWAPS[asPath.node.operator];
+          if (!replacement) return;
+          const range = findOperatorRange(source, asPath.node);
+          if (!range) return;
+          candidates.push({
+            type: 'loop_bug',
+            fnInfo,
+            start: range.start,
+            end: range.end,
+            original: asPath.node.operator,
+            replacement,
+            line: getLineNumberAt(source, range.start),
+          });
+        },
+      });
+    },
+    CallExpression(nodePath) {
+      const { node } = nodePath;
+      // .reduce(fn, init) -> .reduce(fn) (missing initial value trap)
+      if (
+        node.callee &&
+        node.callee.type === 'MemberExpression' &&
+        !node.callee.computed &&
+        node.callee.property &&
+        node.callee.property.name === 'reduce' &&
+        node.arguments.length === 2
+      ) {
+        candidates.push({
+          type: 'loop_bug',
+          fnInfo,
+          start: node.arguments[0].end,
+          end: node.arguments[1].end,
+          original: source.slice(node.arguments[0].end, node.arguments[1].end),
+          replacement: '',
+          line: getLineNumberAt(source, node.arguments[1].start),
         });
       }
     },
@@ -360,21 +736,79 @@ function collectArrayIndexCandidates(source, fnInfo) {
       }
     },
     MemberExpression(nodePath) {
-      const { node } = nodePath;
-      if (!node.computed) return;
-      if (node.property.type !== 'NumericLiteral') return;
-      if (node.property.value !== 0 && node.property.value !== 1) return;
+      const { node, parent } = nodePath;
+      if (node.computed && node.property.type === 'NumericLiteral') {
+        const val = node.property.value;
+        const replacement = val === 0 ? '1' : val === 1 ? '0' : String(val + 1);
+        candidates.push({
+          type: 'array_index',
+          fnInfo,
+          start: node.property.start,
+          end: node.property.end,
+          original: String(val),
+          replacement,
+          line: getLineNumberAt(source, node.property.start),
+        });
+        return;
+      }
 
-      const replacement = node.property.value === 0 ? '1' : '0';
-      candidates.push({
-        type: 'array_index',
-        fnInfo,
-        start: node.property.start,
-        end: node.property.end,
-        original: String(node.property.value),
-        replacement,
-        line: getLineNumberAt(source, node.property.start),
-      });
+      // Standalone arr.length (when not already inside arr.length - 1)
+      if (
+        !node.computed &&
+        node.property.type === 'Identifier' &&
+        node.property.name === 'length' &&
+        !(parent && parent.type === 'BinaryExpression' && parent.operator === '-')
+      ) {
+        candidates.push({
+          type: 'array_index',
+          fnInfo,
+          start: node.property.start,
+          end: node.property.end,
+          original: 'length',
+          replacement: 'length - 1',
+          line: getLineNumberAt(source, node.property.start),
+        });
+      }
+
+      // .slice( <-> .splice( (non-mutating vs mutating trap)
+      if (
+        !node.computed &&
+        node.property.type === 'Identifier' &&
+        (node.property.name === 'slice' || node.property.name === 'splice')
+      ) {
+        candidates.push({
+          type: 'array_index',
+          fnInfo,
+          start: node.property.start,
+          end: node.property.end,
+          original: node.property.name,
+          replacement: node.property.name === 'slice' ? 'splice' : 'slice',
+          line: getLineNumberAt(source, node.property.start),
+        });
+      }
+    },
+    CallExpression(nodePath) {
+      const { node } = nodePath;
+      // arr.at(-1) -> arr[-1] (negative indexing trap)
+      if (
+        node.callee &&
+        node.callee.type === 'MemberExpression' &&
+        !node.callee.computed &&
+        node.callee.property &&
+        node.callee.property.name === 'at' &&
+        node.arguments.length === 1
+      ) {
+        const argText = source.slice(node.arguments[0].start, node.arguments[0].end);
+        candidates.push({
+          type: 'array_index',
+          fnInfo,
+          start: node.callee.object.end,
+          end: node.end,
+          original: source.slice(node.callee.object.end, node.end),
+          replacement: `[${argText}]`,
+          line: getLineNumberAt(source, node.callee.property.start),
+        });
+      }
     },
   });
 
@@ -438,28 +872,51 @@ function createMutation(source, { preferredType = null, allowedTypes = DEFAULT_A
     return { ok: false, errorCode: 'NO_ELIGIBLE_FUNCTION', message: 'No eligible function found in uploaded file' };
   }
 
-  // Shuffle allowedTypes so every eligible category gets picked randomly instead of always favoring the first item ('syntax')
+  // Shuffle allowedTypes so every eligible category gets picked randomly instead of always favoring the first item ('syntax').
+  // When allowFallback is true, also fall back across ALL remaining bug types so students never get blocked on valid JS files!
   const shuffledAllowed = shuffle(allowedTypes);
+  const shuffledAll = shuffle(DEFAULT_ALLOWED_BUG_TYPES);
   const primaryList = preferredType ? [preferredType] : shuffledAllowed;
   const searchOrder = allowFallback
-    ? [...new Set([...primaryList, ...shuffledAllowed])]
+    ? [...new Set([...primaryList, ...shuffledAllowed, ...shuffledAll])]
     : [...new Set(primaryList)];
 
   for (let i = 0; i < searchOrder.length; i += 1) {
     const type = searchOrder[i];
-    const matches = functions.flatMap((fn) => collectCandidatesForType(source, fn, type));
+    const matches = shuffle(functions.flatMap((fn) => collectCandidatesForType(source, fn, type)));
     if (matches.length === 0) continue;
 
-    // Pick one deterministic-safe candidate (random among eligible matches)
-    const picked = matches[Math.floor(Math.random() * matches.length)];
     const shouldReparse = BUG_TYPES[type] ? BUG_TYPES[type].reparse : true;
-    const result = applyCandidate(source, picked, shouldReparse);
-    return {
-      ok: true,
-      ...result,
-      requestedType: preferredType || null,
-      usedFallback: Boolean(preferredType && type !== preferredType),
-    };
+    // Try shuffled candidates until one applies and passes validation cleanly
+    for (let j = 0; j < matches.length; j += 1) {
+      const picked = matches[j];
+      try {
+        const result = applyCandidate(source, picked, shouldReparse);
+        if (result.mutatedSource === source) continue;
+
+        // Guarantee intentional syntax mutations genuinely fail parsing
+        if (type === 'syntax') {
+          let actuallyInvalid = false;
+          try {
+            parseJavaScript(result.mutatedSource);
+          } catch {
+            actuallyInvalid = true;
+          }
+          if (!actuallyInvalid) continue;
+        }
+
+        return {
+          ok: true,
+          ...result,
+          requestedType: preferredType || null,
+          usedFallback: Boolean(
+            (preferredType && type !== preferredType) || !allowedTypes.includes(type)
+          ),
+        };
+      } catch {
+        // Rare edge-case re-parse failure — try the next candidate
+      }
+    }
   }
 
   return {

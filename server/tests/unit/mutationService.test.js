@@ -141,4 +141,70 @@ describe('mutationService', () => {
     expect(mutation.mutatedFunction).not.toContain('helperSecret');
     expect(mutation.answerLine).toBe(7);
   });
+
+  test('plants bugs cleanly inside JSX React components', () => {
+    const source = [
+      'function Greeting({ isReady, count }) {',
+      '  if (isReady && count > 0) {',
+      '    return <h1>Hello ({count})</h1>;',
+      '  }',
+      '  return null;',
+      '}',
+    ].join('\n');
+    const mutation = createMutation(source, { preferredType: 'logical', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('logical');
+    expect(mutation.answerLine).toBe(2);
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants JSX boolean prop bug (disabled={false} -> disabled="false" or disabled={true})', () => {
+    const source = [
+      'function SaveButton() {',
+      '  return <button disabled={false}>Save</button>;',
+      '}',
+    ].join('\n');
+    const mutation = createMutation(source, { preferredType: 'functional', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('functional');
+    expect(mutation.mutatedFunction).toMatch(/disabled=("false"|\{true\})/);
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants array_index slice/splice and at(-1) traps', () => {
+    const source = 'function last(arr) {\n  return arr.at(-1);\n}';
+    const mutation = createMutation(source, { preferredType: 'array_index', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('array_index');
+    expect(mutation.mutatedFunction).toContain('arr[-1]');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants unit_boundary bug on .trim() and Math.trunc()', () => {
+    const source = 'function clean(s) {\n  return s.trim();\n}';
+    const mutation = createMutation(source, { preferredType: 'unit_boundary', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('unit_boundary');
+    expect(mutation.mutatedFunction).toContain('return s;');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants syntax bug on const initializer or duplicate param or unterminated string', () => {
+    const source = 'function greet(name) {\n  return "Hello " + name;\n}';
+    const mutation = createMutation(source, { preferredType: 'syntax', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('syntax');
+    expect(() => parseJavaScript(mutation.mutatedSource)).toThrow();
+  });
+
+  test('falls back across all 10 types when allowFallback is true and allowedTypes has no match', () => {
+    const source = 'function greet(name) {\n  return "Hello " + name;\n}';
+    const mutation = createMutation(source, {
+      allowedTypes: ['logical'],
+      allowFallback: true,
+    });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.usedFallback).toBe(true);
+    expect(mutation.answerType).not.toBe('logical');
+  });
 });

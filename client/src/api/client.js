@@ -24,7 +24,7 @@ const FRIENDLY_ERROR_MESSAGES = {
   INVALID_CREDENTIALS: 'Incorrect email or password. Please check and try again.',
   INVALID_JOIN_CODE: 'No class found with that join code. Double-check the code from your instructor.',
   FILE_REQUIRED: 'Please choose a .js file or paste your code before submitting.',
-  INVALID_FILE_TYPE: 'Only JavaScript (.js) files are allowed.',
+  INVALID_FILE_TYPE: 'Only JavaScript (.js and .jsx) files are allowed.',
   FILE_TOO_LARGE: 'Your file is too large. Please keep it under 200 KB.',
   NO_ELIGIBLE_FUNCTION: 'No function with a code block ({ ... }) was found in your JavaScript file.',
   NO_ELIGIBLE_MUTATION:
