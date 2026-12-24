@@ -453,7 +453,7 @@ export function ChallengePage() {
 
             {/* Correct answer reveal (only returned by server after attempt is recorded) */}
             {attempt.status !== 'voided' && attempt.solution && (() => {
-              const typeMeta = BUG_TYPES.find((t) => t.key === attempt.solution.type);
+              const typeMeta = BUG_TYPES[attempt.solution.type];
               const fnLines = (challenge?.mutatedFunction || '').split('\n');
               const relIdx = attempt.solution.line - (challenge?.startLine || 1);
               const buggySnippet =

@@ -46,6 +46,12 @@ const uploadSubmission = asyncHandler(async (req, res) => {
     );
   }
 
+  // Consume any pending retake flag on earlier submissions in this assignment
+  await Submission.updateMany(
+    { assignmentId: assignment._id, studentId: req.user._id, retakeAllowed: true },
+    { $set: { retakeAllowed: false } }
+  );
+
   const submission = await Submission.create({
     assignmentId: assignment._id,
     studentId: req.user._id,
