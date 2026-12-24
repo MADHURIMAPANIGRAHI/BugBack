@@ -197,6 +197,75 @@ function collectLogicalAndBoundaryCandidates(source, fnInfo) {
         }
       }
     },
+    IfStatement(nodePath) {
+      const { test } = nodePath.node;
+      if (!test || typeof test.start !== 'number' || typeof test.end !== 'number') return;
+      // Avoid double-negating an existing `!x` (handled by UnaryExpression)
+      if (test.type === 'UnaryExpression' && test.operator === '!') return;
+      const original = source.slice(test.start, test.end);
+      const needsParens = !['Identifier', 'MemberExpression', 'CallExpression'].includes(test.type);
+      const replacement = needsParens ? `!(${original})` : `!${original}`;
+      candidates.push({
+        type: 'logical',
+        fnInfo,
+        start: test.start,
+        end: test.end,
+        original,
+        replacement,
+        line: getLineNumberAt(source, test.start),
+      });
+    },
+    ConditionalExpression(nodePath) {
+      const { consequent, alternate } = nodePath.node;
+      if (
+        !consequent ||
+        !alternate ||
+        typeof consequent.start !== 'number' ||
+        typeof alternate.end !== 'number'
+      ) {
+        return;
+      }
+      if (consequent.loc.start.line !== alternate.loc.end.line) return;
+      const consText = source.slice(consequent.start, consequent.end);
+      const altText = source.slice(alternate.start, alternate.end);
+      if (consText === altText) return;
+      const between = source.slice(consequent.end, alternate.start);
+      candidates.push({
+        type: 'logical',
+        fnInfo,
+        start: consequent.start,
+        end: alternate.end,
+        original: source.slice(consequent.start, alternate.end),
+        replacement: `${altText}${between}${consText}`,
+        line: getLineNumberAt(source, consequent.start),
+      });
+    },
+  });
+
+  // Reverse comparison direction inside if/while conditions as a logical bug
+  const REVERSE_COMPARISON = { '<': '>=', '<=': '>', '>': '<=', '>=': '<' };
+  fnInfo.path.traverse({
+    BinaryExpression(nodePath) {
+      const replacement = REVERSE_COMPARISON[nodePath.node.operator];
+      if (!replacement) return;
+      const parent = nodePath.parent;
+      const inCondition =
+        parent &&
+        ((parent.type === 'IfStatement' && parent.test === nodePath.node) ||
+          (parent.type === 'WhileStatement' && parent.test === nodePath.node));
+      if (!inCondition) return;
+      const range = findOperatorRange(source, nodePath.node);
+      if (!range) return;
+      candidates.push({
+        type: 'logical',
+        fnInfo,
+        start: range.start,
+        end: range.end,
+        original: nodePath.node.operator,
+        replacement,
+        line: getLineNumberAt(source, range.start),
+      });
+    },
   });
 
   return candidates;

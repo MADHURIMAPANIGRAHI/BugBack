@@ -128,6 +128,7 @@ export function ReportPage() {
   const [genTarget, setGenTarget] = useState(null);
   const [preferredType, setPreferredType] = useState('');
   const [generating, setGenerating] = useState(false);
+  const [genError, setGenError] = useState('');
 
   // Expanded unfair-reason row
   const [expandedRow, setExpandedRow] = useState(null);
@@ -207,7 +208,7 @@ export function ReportPage() {
   async function handleGenerateChallenge(e) {
     e.preventDefault();
     if (!genTarget?.submission?.id) return;
-    setActionError('');
+    setGenError('');
     setGenerating(true);
     try {
       const body = preferredType ? { preferredType } : {};
@@ -217,9 +218,10 @@ export function ReportPage() {
       });
       setGenTarget(null);
       setPreferredType('');
+      setGenError('');
       await loadReport();
     } catch (err) {
-      setActionError(err.message || 'Could not generate challenge.');
+      setGenError(err.message || 'Could not generate challenge.');
     } finally {
       setGenerating(false);
     }
@@ -679,6 +681,7 @@ export function ReportPage() {
                                                   onClick={() => {
                                                     setGenTarget(row);
                                                     setPreferredType('');
+                                                    setGenError('');
                                                   }}
                                                   className="inline-flex items-center gap-1 rounded-lg border border-pine-border bg-pine-soft px-2.5 py-1 text-xs font-medium text-pine transition-colors hover:bg-pine hover:text-[#04070d]"
                                                 >
@@ -850,9 +853,21 @@ export function ReportPage() {
         <ModalShell
           title="Generate bug challenge"
           subtitle={`Choose a specific bug type for ${genTarget.student.name}, or leave random.`}
-          onClose={() => setGenTarget(null)}
+          onClose={() => {
+            setGenTarget(null);
+            setGenError('');
+          }}
         >
           <form onSubmit={handleGenerateChallenge} className="space-y-4">
+            {genError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-danger-border bg-danger-soft px-3.5 py-2.5 text-sm text-danger"
+              >
+                <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{genError}</span>
+              </div>
+            )}
             <div className="space-y-1.5">
               <label htmlFor="pref-type" className="block text-sm font-medium text-ink">
                 Preferred bug type
@@ -860,7 +875,10 @@ export function ReportPage() {
               <select
                 id="pref-type"
                 value={preferredType}
-                onChange={(e) => setPreferredType(e.target.value)}
+                onChange={(e) => {
+                  setPreferredType(e.target.value);
+                  setGenError('');
+                }}
                 className="w-full rounded-xl border border-white/[0.12] bg-surface px-3.5 py-2.5 text-sm text-ink focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine-soft"
               >
                 <option value="">Random (from assignment allowed types)</option>
@@ -874,7 +892,10 @@ export function ReportPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setGenTarget(null)}
+                onClick={() => {
+                  setGenTarget(null);
+                  setGenError('');
+                }}
                 className="rounded-xl border border-white/[0.1] px-4 py-2 text-sm text-ink-secondary hover:text-ink"
               >
                 Cancel

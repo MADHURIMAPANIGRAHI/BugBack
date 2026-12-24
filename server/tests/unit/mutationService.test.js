@@ -8,7 +8,7 @@ describe('mutationService', () => {
     expect(mutation.ok).toBe(true);
     expect(mutation.answerType).toBe('logical');
     expect(mutation.answerLine).toBe(2);
-    expect(mutation.mutatedFunction).toContain('||');
+    expect(mutation.mutatedFunction).toMatch(/(\|\||!\(a > 1 && b > 2\))/);
     expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
   });
 
