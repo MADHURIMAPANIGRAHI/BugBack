@@ -23,11 +23,13 @@ const STATUS_BADGES = {
   voided: 'border-white/[0.14] bg-white/[0.06] text-ink-muted line-through',
 };
 
-function formatDate(iso) {
+function formatDateTime(iso) {
   if (!iso) return '—';
-  return new Date(iso).toLocaleDateString(undefined, {
+  return new Date(iso).toLocaleString(undefined, {
     month: 'short',
     day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   });
 }
 
@@ -347,13 +349,12 @@ export function StudentDashboard() {
 
                   {subsLoading ? (
                     <div className="skeleton h-24 rounded-2xl" aria-busy="true" />
-                  ) : submissions.length > 0 && !showNewUpload ? (
+                  ) : submissions.some((s) => !s.attempt) && !showNewUpload ? (
                     (() => {
                       const hasRetakeReady = submissions.some(
                         (s) => Boolean(s.retakeAllowed) && !s.challengeId && !s.attempt
                       );
                       const hasUngenerated = submissions.some((s) => !s.challengeId && !s.attempt);
-                      const hasLive = submissions.some((s) => !s.attempt);
                       return (
                         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-pine-border bg-pine-soft/60 px-5 py-4">
                           <div className="space-y-0.5">
@@ -362,18 +363,14 @@ export function StudentDashboard() {
                                 ? 'Retake enabled by your instructor'
                                 : hasUngenerated
                                   ? 'File uploaded — upload locked'
-                                  : hasLive
-                                    ? 'Challenge in progress — upload locked'
-                                    : 'Submission completed — upload locked'}
+                                  : 'Challenge in progress — upload locked'}
                             </p>
                             <p className="text-xs text-ink-secondary">
                               {hasRetakeReady
                                 ? 'Click Generate challenge below to reuse the same file, or upload/paste new code.'
                                 : hasUngenerated
                                   ? 'Click Generate challenge below to start your questions (3 min each).'
-                                  : hasLive
-                                    ? 'Continue your pending questions below. Each question has its own 3-minute timer.'
-                                    : 'You have already submitted for this assignment. Wait for your instructor if you need a retake.'}
+                                  : 'Continue your pending questions below. Each question has its own 3-minute timer.'}
                             </p>
                           </div>
                           {hasRetakeReady && (
@@ -477,7 +474,9 @@ export function StudentDashboard() {
                                 )}
                               </div>
                               <p className="text-xs text-ink-muted">
-                                Uploaded {formatDate(sub.createdAt)}
+                                Uploaded {formatDateTime(sub.createdAt)}
+                                {attempt?.submittedAt &&
+                                  ` · Submitted ${formatDateTime(attempt.submittedAt)}`}
                                 {(sub.questionCount || 1) > 1 &&
                                   ` · ${sub.completedCount || 0}/${sub.questionCount} questions done`}
                                 {sub.challengeStarted && !attempt && ' · In progress'}
