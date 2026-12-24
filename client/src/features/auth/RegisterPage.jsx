@@ -98,6 +98,10 @@ export function RegisterPage() {
                   <span className="font-medium text-ink">{email.trim()}</span>. Open it within 1
                   hour to activate your account and sign in.
                 </p>
+                <p className="text-xs text-ink-muted">
+                  Don&apos;t see it? Check your <span className="text-ink-secondary">Spam</span> or{' '}
+                  <span className="text-ink-secondary">Junk</span> folder.
+                </p>
               </div>
               <Link
                 to="/login"
