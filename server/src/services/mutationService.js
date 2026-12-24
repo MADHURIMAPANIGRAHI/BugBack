@@ -133,9 +133,37 @@ function collectLogicalAndBoundaryCandidates(source, fnInfo) {
       }
     },
     BinaryExpression(nodePath) {
-      const replacement = BOUNDARY_SWAPS[nodePath.node.operator];
+      const { node } = nodePath;
+      // Boolean indexOf trap: arr.indexOf(x) !== -1 -> arr.indexOf(x)
+      if (
+        (node.operator === '!==' || node.operator === '!=' || node.operator === '>=') &&
+        node.left &&
+        node.left.type === 'CallExpression' &&
+        node.left.callee &&
+        node.left.callee.type === 'MemberExpression' &&
+        !node.left.callee.computed &&
+        node.left.callee.property &&
+        node.left.callee.property.name === 'indexOf' &&
+        ((node.right.type === 'UnaryExpression' &&
+          node.right.operator === '-' &&
+          node.right.argument &&
+          node.right.argument.value === 1) ||
+          (node.right.type === 'NumericLiteral' && node.right.value === 0))
+      ) {
+        candidates.push({
+          type: 'logical',
+          fnInfo,
+          start: node.left.end,
+          end: node.end,
+          original: source.slice(node.left.end, node.end),
+          replacement: '',
+          line: getLineNumberAt(source, node.left.end),
+        });
+      }
+
+      const replacement = BOUNDARY_SWAPS[node.operator];
       if (!replacement) return;
-      const range = findOperatorRange(source, nodePath.node);
+      const range = findOperatorRange(source, node);
       if (!range) return;
 
       candidates.push({
@@ -143,10 +171,31 @@ function collectLogicalAndBoundaryCandidates(source, fnInfo) {
         fnInfo,
         start: range.start,
         end: range.end,
-        original: nodePath.node.operator,
+        original: node.operator,
         replacement,
         line: getLineNumberAt(source, range.start),
       });
+    },
+    ArrowFunctionExpression(nodePath) {
+      const { node } = nodePath;
+      // Arrow object return label trap: () => ({ a: 1 }) -> () => { a: 1 }
+      if (node.body && node.body.type === 'ObjectExpression') {
+        const before = source.slice(Math.max(0, node.body.start - 3), node.body.start);
+        const after = source.slice(node.body.end, Math.min(source.length, node.body.end + 3));
+        const openParen = before.lastIndexOf('(');
+        const closeParen = after.indexOf(')');
+        if (openParen !== -1 && closeParen !== -1) {
+          candidates.push({
+            type: 'logical',
+            fnInfo,
+            start: Math.max(0, node.body.start - 3) + openParen,
+            end: node.body.end + closeParen + 1,
+            original: source.slice(Math.max(0, node.body.start - 3) + openParen, node.body.end + closeParen + 1),
+            replacement: source.slice(node.body.start, node.body.end),
+            line: getLineNumberAt(source, node.body.start),
+          });
+        }
+      }
     },
   });
 
@@ -280,6 +329,76 @@ function collectFunctionalCandidates(source, fnInfo) {
           line: getLineNumberAt(source, node.value.start),
         });
       }
+
+      // Missing key prop inside JSX .map()
+      if (
+        node.name &&
+        node.name.type === 'JSXIdentifier' &&
+        node.name.name === 'key' &&
+        nodePath.findParent(
+          (p) =>
+            p.isCallExpression() &&
+            p.node.callee &&
+            p.node.callee.property &&
+            p.node.callee.property.name === 'map'
+        )
+      ) {
+        candidates.push({
+          type: 'functional',
+          fnInfo,
+          start: node.start,
+          end: node.end,
+          original: source.slice(node.start, node.end),
+          replacement: '',
+          line: getLineNumberAt(source, node.start),
+        });
+      }
+
+      // SVG attribute casing: strokeWidth -> stroke-width, fillRule -> fill-rule, viewBox -> viewbox
+      const SVG_CASING = {
+        strokeWidth: 'stroke-width',
+        fillRule: 'fill-rule',
+        viewBox: 'viewbox',
+      };
+      if (
+        node.name &&
+        node.name.type === 'JSXIdentifier' &&
+        SVG_CASING[node.name.name]
+      ) {
+        candidates.push({
+          type: 'functional',
+          fnInfo,
+          start: node.name.start,
+          end: node.name.end,
+          original: node.name.name,
+          replacement: SVG_CASING[node.name.name],
+          line: getLineNumberAt(source, node.name.start),
+        });
+      }
+    },
+    ExpressionStatement(nodePath) {
+      const expr = nodePath.node.expression;
+      // Remove e.preventDefault();
+      if (
+        expr &&
+        expr.type === 'CallExpression' &&
+        expr.callee &&
+        expr.callee.type === 'MemberExpression' &&
+        !expr.callee.computed &&
+        expr.callee.property &&
+        expr.callee.property.name === 'preventDefault' &&
+        expr.arguments.length === 0
+      ) {
+        candidates.push({
+          type: 'functional',
+          fnInfo,
+          start: nodePath.node.start,
+          end: nodePath.node.end,
+          original: source.slice(nodePath.node.start, nodePath.node.end),
+          replacement: '',
+          line: getLineNumberAt(source, nodePath.node.start),
+        });
+      }
     },
     MemberExpression(nodePath) {
       const { node } = nodePath;
@@ -333,6 +452,28 @@ function collectDataCandidates(source, fnInfo) {
         line: getLineNumberAt(source, range.start),
       });
     },
+    CallExpression(nodePath) {
+      const { node } = nodePath;
+      // Date equality by reference trap: date.getTime() -> date
+      if (
+        node.callee &&
+        node.callee.type === 'MemberExpression' &&
+        !node.callee.computed &&
+        node.callee.property &&
+        node.callee.property.name === 'getTime' &&
+        node.arguments.length === 0
+      ) {
+        candidates.push({
+          type: 'data',
+          fnInfo,
+          start: node.callee.object.end,
+          end: node.end,
+          original: source.slice(node.callee.object.end, node.end),
+          replacement: '',
+          line: getLineNumberAt(source, node.callee.property.start),
+        });
+      }
+    },
   });
 
   return candidates;
@@ -343,6 +484,21 @@ function collectSyntaxCandidates(source, fnInfo) {
 
   // Prefer removing a closing ')' from a call or if/for header inside the function
   fnInfo.path.traverse({
+    TryStatement(nodePath) {
+      const { handler, finalizer } = nodePath.node;
+      // Missing catch or finally clause
+      if (handler && !finalizer) {
+        candidates.push({
+          type: 'syntax',
+          fnInfo,
+          start: handler.start,
+          end: handler.end,
+          original: source.slice(handler.start, handler.end),
+          replacement: '',
+          line: getLineNumberAt(source, handler.start),
+        });
+      }
+    },
     CallExpression(nodePath) {
       const { node } = nodePath;
       if (typeof node.end !== 'number') return;

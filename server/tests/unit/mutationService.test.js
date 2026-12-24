@@ -207,4 +207,82 @@ describe('mutationService', () => {
     expect(mutation.usedFallback).toBe(true);
     expect(mutation.answerType).not.toBe('logical');
   });
+
+  test('plants boolean indexOf trap (indexOf(x) !== -1 -> indexOf(x))', () => {
+    const source = 'function has(arr, x) {\n  return arr.indexOf(x) !== -1;\n}';
+    const mutation = createMutation(source, { preferredType: 'logical', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('logical');
+    expect(mutation.mutatedFunction).toContain('return arr.indexOf(x);');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants arrow object return label trap (() => ({ a: 1 }) -> () => { a: 1 })', () => {
+    const source = 'function wrapper() {\n  const make = () => ({ a: 1 });\n  return make;\n}';
+    const mutation = createMutation(source, { preferredType: 'logical', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('logical');
+    expect(mutation.mutatedFunction).toContain('() => { a: 1 }');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants Date reference equality trap (drops .getTime())', () => {
+    const source = 'function sameDay(a, b) {\n  return a.getTime() === b.getTime();\n}';
+    const mutation = createMutation(source, { preferredType: 'data', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('data');
+    expect(mutation.mutatedSource).not.toBe(source);
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants missing e.preventDefault() functional bug', () => {
+    const source = 'function onSubmit(e) {\n  e.preventDefault();\n}';
+    const mutation = createMutation(source, { preferredType: 'functional', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('functional');
+    expect(mutation.mutatedFunction).not.toContain('preventDefault');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants missing key prop inside JSX .map()', () => {
+    const source = [
+      'function List({ items }) {',
+      '  return items.map((item) => <li key={item.id}>{item.name}</li>);',
+      '}',
+    ].join('\n');
+    const mutation = createMutation(source, { preferredType: 'functional', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('functional');
+    expect(mutation.mutatedFunction).not.toContain('key=');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants SVG camelCase bug (strokeWidth -> stroke-width)', () => {
+    const source = [
+      'function LineIcon() {',
+      '  return <svg><line strokeWidth={2} /></svg>;',
+      '}',
+    ].join('\n');
+    const mutation = createMutation(source, { preferredType: 'functional', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('functional');
+    expect(mutation.mutatedFunction).toContain('stroke-width');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants missing catch/finally syntax bug inside try/catch', () => {
+    const source = [
+      'function runSafe(fn) {',
+      '  try {',
+      '    fn();',
+      '  } catch (err) {',
+      '    return err;',
+      '  }',
+      '}',
+    ].join('\n');
+    const mutation = createMutation(source, { preferredType: 'syntax', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('syntax');
+    expect(() => parseJavaScript(mutation.mutatedSource)).toThrow();
+  });
 });
