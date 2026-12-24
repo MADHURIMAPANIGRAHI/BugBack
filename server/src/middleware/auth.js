@@ -22,9 +22,24 @@ const requireAuth = asyncHandler(async (req, res, next) => {
     throw new AppError(401, 'INVALID_TOKEN', 'Token is invalid or expired');
   }
 
-  const user = await User.findById(payload.sub).select('name email role');
+  const user = await User.findById(payload.sub).select('name email role emailVerified tokenVersion');
   if (!user) {
     throw new AppError(401, 'UNAUTHORIZED', 'User account no longer exists');
+  }
+
+  // Reject tokens minted before a security event (e.g. unverified account takeover cleanup)
+  const tokenVersion = typeof payload.tv === 'number' ? payload.tv : 0;
+  if (tokenVersion !== (user.tokenVersion || 0)) {
+    throw new AppError(401, 'SESSION_REVOKED', 'Your session has ended. Please sign in again.');
+  }
+
+  // Enforce email verification strictly on the server
+  if (!user.emailVerified) {
+    throw new AppError(
+      403,
+      'EMAIL_NOT_VERIFIED',
+      'Please verify your email address before continuing.'
+    );
   }
 
   req.user = user;

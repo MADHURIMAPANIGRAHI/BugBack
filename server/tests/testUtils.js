@@ -17,7 +17,7 @@ let userCounter = 0;
  * Registers a user via POST /api/auth/register and returns { token, user }.
  * `app` is the express app from src/app.js.
  */
-async function registerUser(app, { name = 'Test User', email, password = 'password123', role = 'student' } = {}) {
+async function registerUser(app, { name = 'Test User', email, password = 'Password@123', role = 'student' } = {}) {
   userCounter += 1;
   const actualEmail = email || `user${userCounter}_${Date.now()}@test.com`;
   const res = await request(app)
@@ -27,11 +27,17 @@ async function registerUser(app, { name = 'Test User', email, password = 'passwo
   if (res.status !== 201) {
     throw new Error(`registerUser failed (${res.status}): ${JSON.stringify(res.body)}`);
   }
-  return { token: res.body.token, user: res.body.user };
+
+  // Mark verified in DB and log in so downstream API tests get a valid verified JWT
+  await User.findByIdAndUpdate(res.body.user.id, {
+    $set: { emailVerified: true },
+    $unset: { verificationTokenHash: '', verificationExpiresAt: '' },
+  });
+  return loginUser(app, { email: actualEmail, password });
 }
 
 /** Logs in via POST /api/auth/login and returns { token, user }. */
-async function loginUser(app, { email, password = 'password123' }) {
+async function loginUser(app, { email, password = 'Password@123' }) {
   const res = await request(app)
     .post(`${API}/auth/login`)
     .send({ email, password });
@@ -61,7 +67,14 @@ function uniqueEmail(prefix = 'db') {
 async function createDbUser({ name = 'DB User', email, role = 'student' } = {}) {
   // bcrypt hash of 'password123' — same password used by register/login helpers
   const passwordHash = '$2a$12$K8pZ2qL5nR9xV3wY7e1uAO2mQc0J4i6s8U0tG5hD3jF7kL9pQ1rSt';
-  return User.create({ name, email: email || uniqueEmail('db'), passwordHash, role });
+  return User.create({
+    name,
+    email: email || uniqueEmail('db'),
+    passwordHash,
+    role,
+    emailVerified: true,
+    tokenVersion: 0,
+  });
 }
 
 /** Creates an assignment directly in the DB. */
