@@ -90,7 +90,7 @@ Students can submit code they cannot fully explain. A viva can reveal this, but 
 
 | Feature | What it does | Status |
 |---|---|---|
-| Accounts and roles | Separate faculty and student access | Done |
+| Accounts and roles | Email/password with Gmail SMTP verification links + Continue with Google (`google-auth-library`), separate faculty and student roles | Done |
 | Join codes | Students join an assignment | Done |
 | Safe upload | One `.js` file with type, size and syntax checks | Done |
 | Bug planting | Plant one bug by type (5 [Bug0](https://bug0.com/knowledge-base/types-of-bugs-in-software-testing) code-level categories + 5 classic college-level JS bugs) | Done |
@@ -132,12 +132,12 @@ BugBack/
 │   ├── src/
 │   │   ├── api/                # API client & friendly error mapping
 │   │   ├── assets/             # Visual artwork
-│   │   ├── components/         # Navbar, Timer, BugTypeInfo, cursor, 3D & UI helpers
+│   │   ├── components/         # Navbar, Timer, BugTypeInfo, GoogleSignInButton, cursor, 3D & UI helpers
 │   │   ├── constants/          # Shared bug-type metadata (Bug0 + College JS)
-│   │   ├── context/            # AuthContext (JWT session)
+│   │   ├── context/            # AuthContext (JWT + Google session)
 │   │   ├── features/
 │   │   │   ├── landing/        # LandingPage
-│   │   │   ├── auth/           # LoginPage, RegisterPage
+│   │   │   ├── auth/           # LoginPage, RegisterPage, VerifyEmailPage
 │   │   │   ├── faculty/        # FacultyDashboard, ReportPage
 │   │   │   ├── student/        # StudentDashboard, UploadCode (file + paste)
 │   │   │   └── challenge/      # Timed ChallengePage
@@ -155,7 +155,8 @@ BugBack/
 │   │   ├── middleware/         # auth, upload (multer), validate (zod), error handlers
 │   │   ├── models/             # User, Assignment, Submission, Challenge, Attempt
 │   │   ├── routes/             # Express route modules
-│   │   ├── services/           # astExtractor, mutationService, gradingService
+│   │   ├── scripts/            # One-time migration (verifyExistingUsers.js)
+│   │   ├── services/           # astExtractor, mutationService, gradingService, emailService
 │   │   ├── utils/              # AppError, asyncHandler, joinCode
 │   │   ├── validators/         # Zod request schemas
 │   │   ├── app.js
@@ -189,7 +190,7 @@ BugBack/
 | Database | MongoDB | Flexible documents for submissions and challenges |
 | Parsing | `@babel/parser` | Finds functions and operators reliably |
 | Validation | Zod | Checks every request |
-| Auth | JWT, bcrypt | Login sessions and password hashing |
+| Auth | JWT, bcrypt, `google-auth-library`, `@react-oauth/google`, `nodemailer` | Sessions, password hashing, verified Google Sign-In, Gmail verification emails |
 | Testing | Jest, Supertest | Unit and API tests |
 
 ---
@@ -229,6 +230,11 @@ Open the address printed by the client.
 | `JWT_SECRET` | `server/.env` | Signs login tokens (required in production) |
 | `CLIENT_ORIGIN` | `server/.env` | Allowed frontend origin (e.g. `http://localhost:5173`) |
 | `VITE_API_URL` | `client/.env` | Optional locally (defaults to `/api` via Vite proxy to `http://127.0.0.1:5000`); required in production (e.g. `https://<api-url>/api`) |
+| `GOOGLE_CLIENT_ID` | `server/.env` | Google OAuth 2.0 Web Client ID for verifying ID tokens server-side |
+| `VITE_GOOGLE_CLIENT_ID` | `client/.env` | Same Google Client ID (set as **Config** on Vercel, enables Continue with Google button) |
+| `GMAIL_USER` | `server/.env` | Gmail address sending verification links |
+| `GMAIL_APP_PASSWORD` | `server/.env` | 16-character Google App Password for SMTP |
+| `EMAIL_FROM` | `server/.env` | Display sender header (e.g. `"BugBack <you@gmail.com>"`) |
 
 ---
 

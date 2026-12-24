@@ -34,36 +34,68 @@ Public health check.
 
 ## Auth
 
+Rate-limited via `express-rate-limit` (`30 / 15 min` on `/register`, `/login`, `/google`; `5 / 15 min` on `/resend-verification`).
+
 ### `POST /api/auth/register`
-Creates a `student` or `faculty` account and returns a signed JWT.
+Creates an unverified `student` or `faculty` account, stores a SHA-256 hash of a random 32-byte single-use token (1-hour expiry), and sends a verification email via Gmail SMTP. **No session token is issued until verified.**
 
 **Body:**
 ```json
 {
   "name": "Madhurima Panigrahi",
   "email": "madhurima@college.edu",
-  "password": "password123",
+  "password": "Password@123",
   "role": "student"
 }
 ```
-- `password`: minimum 8 characters.
+- `password`: 8–72 chars, uppercase, lowercase, number, special character, no spaces.
 - `role`: `"student"` or `"faculty"`.
 
-**Response `201`:** `{ token, user: { id, name, email, role } }`  
-**Errors:** `400 VALIDATION_ERROR`, `409 EMAIL_EXISTS`
+**Response `201`:**
+```json
+{
+  "requiresVerification": true,
+  "message": "Account created! Please check your email and click the verification link before signing in.",
+  "user": { "id": "...", "name": "...", "email": "...", "role": "student", "emailVerified": false }
+}
+```
+**Errors:** `400 VALIDATION_ERROR`, `409 EMAIL_EXISTS`, `429 TOO_MANY_REQUESTS`
 
 ### `POST /api/auth/login`
-Authenticates an existing user.
+Authenticates an existing verified user with email and password, returning a signed JWT (including `tv: tokenVersion`).
 
 **Body:** `{ email, password }`  
-**Response `200`:** `{ token, user: { id, name, email, role } }`  
-**Errors:** `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`
+**Response `200`:** `{ token, user: { id, name, email, role, emailVerified: true } }`  
+**Errors:** `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `403 EMAIL_NOT_VERIFIED`, `429 TOO_MANY_REQUESTS`
+
+### `GET /api/auth/verify-email?token=<rawToken>`
+Hashes the incoming token with SHA-256, checks expiry, marks `emailVerified: true`, and atomically removes the token so it works **only once**.
+
+**Response `200`:** `{ verified: true, message: "Email verified! You can now sign in to BugBack." }`  
+**Errors:** `400 INVALID_VERIFICATION_TOKEN`
+
+### `POST /api/auth/resend-verification`
+Issues a fresh 1-hour verification token if an unverified password account exists. Always returns a generic `200` response to prevent email enumeration.
+
+**Body:** `{ email }`  
+**Response `200`:** `{ message: "If an unverified account exists for that email, a new verification link has been sent." }`  
+**Errors:** `400 VALIDATION_ERROR`, `429 TOO_MANY_REQUESTS`
+
+### `POST /api/auth/google`
+Verifies a Google Identity Services ID token on the server with `google-auth-library` (including `audience: GOOGLE_CLIENT_ID` and `email_verified === true`). Never trusts email/name sent directly by the frontend.
+- Matches by `googleId` (`sub`) first; enforces **one email, one account**.
+- If an **unverified** password account exists for that email, removes `passwordHash`, clears pending verification tokens, increments `tokenVersion` (revoking old sessions), links `googleId`, sets `emailVerified: true`, and resets role to `'student'`.
+- New Google accounts default to `'student'` (Google proves identity, not faculty status).
+
+**Body:** `{ credential: "<google_id_token>" }`  
+**Response `200`:** `{ token, user: { id, name, email, role, emailVerified: true } }`  
+**Errors:** `400 VALIDATION_ERROR`, `401 INVALID_GOOGLE_TOKEN`, `401 GOOGLE_EMAIL_NOT_VERIFIED`, `503 GOOGLE_AUTH_UNAVAILABLE`, `429 TOO_MANY_REQUESTS`
 
 ### `GET /api/auth/me`
-Returns the authenticated user profile.
+Returns the authenticated, verified user profile.
 
-**Response `200`:** `{ user: { id, name, email, role } }`  
-**Errors:** `401 UNAUTHORIZED`, `401 INVALID_TOKEN`
+**Response `200`:** `{ user: { id, name, email, role, emailVerified: true } }`  
+**Errors:** `401 UNAUTHORIZED`, `401 INVALID_TOKEN`, `401 SESSION_REVOKED`, `403 EMAIL_NOT_VERIFIED`
 
 ---
 

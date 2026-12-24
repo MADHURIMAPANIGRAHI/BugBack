@@ -104,7 +104,7 @@ samples/
 
 | Collection | Main fields |
 |---|---|
-| users | name, email, passwordHash, role |
+| users | name, email, passwordHash, googleId, role, emailVerified, tokenVersion, verificationTokenHash, verificationExpiresAt |
 | assignments | facultyId, title, joinCode, allowedBugTypes, studentIds |
 | submissions | assignmentId, studentId, fileName, source |
 | challenges | submissionId, mutatedFunction, answerLine, answerType, requestedType, usedFallback, startedAt, expiresAt |
@@ -114,7 +114,10 @@ samples/
 
 | Endpoint | Purpose | Access |
 |---|---|---|
-| `POST /auth/register`, `POST /auth/login` | Accounts | Public |
+| `POST /auth/register`, `POST /auth/login` | Accounts & email verification gate | Public (rate-limited) |
+| `GET /auth/verify-email`, `POST /auth/resend-verification` | Single-use SHA-256 email verification link | Public (rate-limited) |
+| `POST /auth/google` | Verified Google Sign-In (`google-auth-library`) | Public (rate-limited) |
+| `POST /submissions/:id/retake` | Reset challenge (optional forced bug type) | Faculty (Owner) |
 | `POST /assignments` | Create an assignment (with `allowedBugTypes`) | Faculty |
 | `PATCH /assignments/:id/bug-types` | Update allowed bug types for an assignment | Faculty (Owner) |
 | `POST /assignments/join` | Join by code | Student |
@@ -132,6 +135,8 @@ samples/
 - Every ID is checked for ownership.
 - Answer fields are never included in student responses.
 - Calling start again does not reset the timer.
+- Email/password accounts require single-use SHA-256-hashed verification links (Gmail SMTP, 1h expiry); unverified users are blocked on the server (`403 EMAIL_NOT_VERIFIED`).
+- Google Sign-In verifies ID tokens + `audience` server-side with `google-auth-library`, handles pre-account-takeover cleanup (removes unverified password, bumps `tokenVersion`), and defaults new Google users to `'student'`.
 - One Express error handler returns `{ code, message, details }`.
 
 ## 9. Testing

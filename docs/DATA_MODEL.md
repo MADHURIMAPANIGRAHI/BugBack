@@ -16,8 +16,13 @@ erDiagram
         ObjectId _id
         string name
         string email UK
-        string passwordHash "select: false"
+        string passwordHash "select: false (null for Google-only)"
+        string googleId UK "sparse unique (Google sub)"
         string role "faculty | student"
+        boolean emailVerified
+        number tokenVersion "session revocation"
+        string verificationTokenHash "select: false (SHA-256)"
+        date verificationExpiresAt "select: false (1h TTL)"
         date createdAt
     }
 
@@ -84,7 +89,7 @@ erDiagram
 
 | Collection | Key Indexes | Why |
 |---|---|---|
-| `users` | `email` (`unique`) | Fast login lookup; blocks duplicate accounts regardless of case |
+| `users` | `email` (`unique`), `googleId` (`unique`, `sparse`) | Fast login lookup; blocks duplicate accounts; maps one Google ID to one user |
 | `assignments` | `facultyId`, `studentIds` (multikey), `joinCode` (`unique`) | Fast role-scoped listing and collision-free class join codes |
 | `submissions` | `{ assignmentId: 1, studentId: 1 }` | Fast lookup of a student's uploads per assignment |
 | `challenges` | `{ submissionId: 1, questionIndex: 1 }` (`unique`) | Supports multi-question (`1–10`) challenges without duplicate indices |
@@ -92,7 +97,7 @@ erDiagram
 
 ## Security & Privacy Notes
 - Sensitive fields use `select: false` so normal queries never expose them:
-  - `User.passwordHash` (loaded only in `login` with `.select('+passwordHash')`).
+  - `User.passwordHash`, `User.verificationTokenHash`, `User.verificationExpiresAt` (raw verification tokens are never stored — only SHA-256 hashes).
   - `Submission.forcedBugType` (loaded only in `generateChallenge`).
   - `Challenge.answerLine` & `Challenge.answerType` (loaded only in `submitAttempt` and `getAssignmentReport`).
 - Uploaded `.js` source text is stored directly in MongoDB (capped at **200 KB**, well below MongoDB's 16 MB document limit) so the backend stays stateless and never writes untrusted code to disk.
