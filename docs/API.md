@@ -78,10 +78,13 @@ Creates an assignment and generates a unique 8-character `joinCode`.
   "title": "DSA Lab 3",
   "description": "Arrays and loops",
   "allowedBugTypes": ["syntax", "logical", "loop_bug"],
-  "allowFallback": true
+  "allowFallback": true,
+  "questionCount": 3
 }
 ```
-**Response `201`:** `{ assignment: { id, facultyId, title, description, joinCode, allowedBugTypes, allowFallback, studentCount, createdAt } }`
+- `questionCount`: optional integer `1–10` (defaults to `1`).
+
+**Response `201`:** `{ assignment: { id, facultyId, title, description, joinCode, allowedBugTypes, allowFallback, questionCount, studentCount, createdAt } }`
 
 ### `GET /api/assignments`
 - **Faculty:** lists assignments they created (includes `joinCode`, `allowedBugTypes`, `allowFallback`, `studentCount`).
@@ -90,9 +93,9 @@ Creates an assignment and generates a unique 8-character `joinCode`.
 **Response `200`:** `{ assignments: [...] }`
 
 ### `PATCH /api/assignments/:id/bug-types` *(faculty owner only)*
-Updates `allowedBugTypes` and optionally `allowFallback`.
+Updates `allowedBugTypes`, and optionally `allowFallback` or `questionCount` (`1–10`).
 
-**Body:** `{ allowedBugTypes: [...], allowFallback?: boolean }`  
+**Body:** `{ allowedBugTypes: [...], allowFallback?: boolean, questionCount?: number }`  
 **Response `200`:** `{ assignment }`  
 **Errors:** `403 FORBIDDEN`, `404 NOT_FOUND`
 
@@ -149,22 +152,33 @@ Lists the student's own submissions for an assignment along with challenge & att
 ## Challenges
 
 ### `POST /api/submissions/:id/challenges` *(student owner or faculty owner)*
-Generates a deterministic AST-mutated challenge for a submission. If one already exists, returns the existing challenge without re-rolling.
+Generates up to `assignment.questionCount` (`1–10`) unique AST-mutated challenges for a submission (shuffled randomly across allowed bug types). If challenges already exist, returns the existing ones without re-rolling.
 
 - **Faculty owner only:** may pass `{ preferredType: "<bug_type_key>" }` to target a specific bug type.
-- **Student response** never includes `answerLine`, `answerType`, `requestedType`, or `usedFallback`.
+- If faculty previously granted a retake with a forced bug type (`forcedBugType`), it is honored strictly with `allowFallback: false`.
+- **Student response** never includes `answerLine`, `answerType`, `requestedType`, `usedFallback`, or `forcedBugType`.
 
-**Response `201` (or `200` if existing):** `{ challenge: { id, submissionId, assignmentId, functionName, startLine, endLine, startedAt, expiresAt } }`  
+**Response `201` (or `200` if existing):** `{ challenge: { id, submissionId, assignmentId, questionIndex, totalQuestions, functionName, startLine, endLine, startedAt, expiresAt }, challenges: [...] }`  
 **Errors:** `400 NO_ELIGIBLE_MUTATION`, `403 FORBIDDEN`, `404 NOT_FOUND`
 
+### `POST /api/submissions/:id/retake` *(faculty owner only)*
+Clears existing challenges and attempts for a student's submission so they can start a fresh timed attempt without re-uploading. Optionally forces a specific bug type only for the retake (stored server-side as `forcedBugType` with `select: false`).
+
+**Body (optional):** `{ preferredType?: "<bug_type_key>" }`  
+**Response `200`:** `{ ok: true, submissionId, clearedChallenges, forcedBugType }`  
+**Errors:** `400 VALIDATION_ERROR`, `403 FORBIDDEN`, `404 NOT_FOUND`
+
 ### `POST /api/challenges/:id/start` *(student owner only)*
-Atomically starts the 180-second timer (`startedAt` + `expiresAt`) using conditional `findOneAndUpdate`. Calling again never resets or extends `expiresAt`.
+Atomically starts the 180-second timer (`startedAt` + `expiresAt`) using conditional `findOneAndUpdate`. Calling again never resets or extends `expiresAt`. Also returns `siblings` progress metadata for multi-question challenges (zero answer keys).
 
 **Response `200`:**
 ```json
 {
   "challenge": {
     "id": "...",
+    "submissionId": "...",
+    "questionIndex": 1,
+    "totalQuestions": 3,
     "functionName": "sumScores",
     "mutatedFunction": "...",
     "startLine": 12,
@@ -174,7 +188,8 @@ Atomically starts the 180-second timer (`startedAt` + `expiresAt`) using conditi
     "durationSeconds": 180,
     "serverNow": "..."
   },
-  "attempt": null
+  "attempt": null,
+  "siblings": [{ "id": "...", "questionIndex": 1, "totalQuestions": 3, "started": true, "status": null, "score": null }]
 }
 ```
 

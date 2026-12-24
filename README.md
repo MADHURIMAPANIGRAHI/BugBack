@@ -120,7 +120,7 @@ flowchart LR
 | A countdown | The real expiry time |
 | Their score | Ownership and role checks |
 
-Details: [product requirements](PRD.md) · [API reference](docs/API.md) · [design decisions](docs/DECISIONS.md)
+Details: [product requirements](PRD.md) · [API reference](docs/API.md) · [data model](docs/DATA_MODEL.md) · [design decisions](docs/DECISIONS.md)
 
 ---
 
@@ -170,6 +170,7 @@ BugBack/
 ├── samples/                    # Sample JS submission covering all 10 bug types
 ├── docs/
 │   ├── API.md                  # REST API reference
+│   ├── DATA_MODEL.md           # MongoDB ER diagram, indexes & storage notes
 │   ├── TESTING.md              # Test suite & walkthrough guide
 │   ├── DECISIONS.md            # Engineering trade-offs
 │   └── screenshots/            # App & Code0 screenshots
