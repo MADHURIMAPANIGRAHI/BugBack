@@ -311,7 +311,7 @@ export function FacultyDashboard() {
           description: description.trim(),
           allowedBugTypes,
           allowFallback,
-          questionCount: Math.min(10, Math.max(1, Number(questionCount) || 1)),
+          questionCount: Math.min(5, Math.max(1, Number(questionCount) || 1)),
         },
       });
       setAssignments((prev) => [data.assignment, ...prev]);
@@ -348,7 +348,7 @@ export function FacultyDashboard() {
         body: {
           allowedBugTypes: editBugTypes,
           allowFallback: editFallback,
-          questionCount: Math.min(10, Math.max(1, Number(editQuestionCount) || 1)),
+          questionCount: Math.min(5, Math.max(1, Number(editQuestionCount) || 1)),
         },
       });
       setAssignments((prev) =>
@@ -790,14 +790,14 @@ export function FacultyDashboard() {
                 <label htmlFor="asgn-questions" className="text-sm font-medium text-ink">
                   Questions per challenge
                 </label>
-                <span className="font-mono text-xs text-pine">{questionCount} / 10</span>
+                <span className="font-mono text-xs text-pine">{questionCount} / 5</span>
               </div>
               <div className="flex items-center gap-3">
                 <input
                   id="asgn-questions"
                   type="range"
                   min={1}
-                  max={10}
+                  max={5}
                   step={1}
                   value={questionCount}
                   onChange={(e) => setQuestionCount(Number(e.target.value))}
@@ -806,11 +806,11 @@ export function FacultyDashboard() {
                 <input
                   type="number"
                   min={1}
-                  max={10}
+                  max={5}
                   aria-label="Questions per challenge count"
                   value={questionCount}
                   onChange={(e) =>
-                    setQuestionCount(Math.min(10, Math.max(1, Number(e.target.value) || 1)))
+                    setQuestionCount(Math.min(5, Math.max(1, Number(e.target.value) || 1)))
                   }
                   className="w-16 rounded-lg border border-white/[0.12] bg-surface/80 px-2.5 py-1.5 text-center font-mono text-sm text-ink focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine-soft"
                 />
@@ -887,14 +887,14 @@ export function FacultyDashboard() {
                 <label htmlFor="edit-questions" className="text-sm font-medium text-ink">
                   Questions per challenge
                 </label>
-                <span className="font-mono text-xs text-pine">{editQuestionCount} / 10</span>
+                <span className="font-mono text-xs text-pine">{editQuestionCount} / 5</span>
               </div>
               <div className="flex items-center gap-3">
                 <input
                   id="edit-questions"
                   type="range"
                   min={1}
-                  max={10}
+                  max={5}
                   step={1}
                   value={editQuestionCount}
                   onChange={(e) => setEditQuestionCount(Number(e.target.value))}
@@ -903,11 +903,11 @@ export function FacultyDashboard() {
                 <input
                   type="number"
                   min={1}
-                  max={10}
+                  max={5}
                   aria-label="Edit questions per challenge count"
                   value={editQuestionCount}
                   onChange={(e) =>
-                    setEditQuestionCount(Math.min(10, Math.max(1, Number(e.target.value) || 1)))
+                    setEditQuestionCount(Math.min(5, Math.max(1, Number(e.target.value) || 1)))
                   }
                   className="w-16 rounded-lg border border-white/[0.12] bg-surface/80 px-2.5 py-1.5 text-center font-mono text-sm text-ink focus:border-pine focus:outline-none focus:ring-2 focus:ring-pine-soft"
                 />

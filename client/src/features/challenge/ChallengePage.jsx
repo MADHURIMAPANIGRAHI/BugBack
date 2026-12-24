@@ -156,6 +156,7 @@ export function ChallengePage() {
           id: err.details.attemptId,
           status: err.details.status,
           score: err.details.score,
+          solution: err.details.solution || null,
         });
         setTimeUp(true);
       } else {
@@ -187,6 +188,7 @@ export function ChallengePage() {
           id: err.details.attemptId,
           status: err.details.status,
           score: err.details.score,
+          solution: err.details.solution || null,
         });
       } else {
         setSubmitError(err.message || 'Could not skip challenge.');
@@ -448,6 +450,40 @@ export function ChallengePage() {
                 )}
               </div>
             )}
+
+            {/* Correct answer reveal (only returned by server after attempt is recorded) */}
+            {attempt.status !== 'voided' && attempt.solution && (() => {
+              const typeMeta = BUG_TYPES.find((t) => t.key === attempt.solution.type);
+              const fnLines = (challenge?.mutatedFunction || '').split('\n');
+              const relIdx = attempt.solution.line - (challenge?.startLine || 1);
+              const buggySnippet =
+                relIdx >= 0 && relIdx < fnLines.length ? fnLines[relIdx].trim() : null;
+              return (
+                <div className="space-y-2.5 rounded-xl border border-pine-border/70 bg-pine-soft/40 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-medium uppercase tracking-wider text-pine">
+                      Correct answer
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
+                      <span className="rounded-md border border-pine-border bg-black/40 px-2.5 py-0.5 text-ink">
+                        Line {attempt.solution.line}
+                      </span>
+                      <span className="rounded-md border border-pink-border bg-pink-soft px-2.5 py-0.5 text-pink">
+                        {typeMeta ? typeMeta.label : attempt.solution.type}
+                      </span>
+                    </div>
+                  </div>
+                  {buggySnippet && (
+                    <pre className="overflow-x-auto rounded-lg border border-white/[0.08] bg-[#050608] px-3 py-2 font-mono text-xs text-ink-secondary">
+                      <span className="mr-2 select-none text-ink-muted">
+                        {attempt.solution.line}
+                      </span>
+                      <code>{buggySnippet}</code>
+                    </pre>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Report Unfair Bug section */}
             {attempt.status !== 'voided' && (

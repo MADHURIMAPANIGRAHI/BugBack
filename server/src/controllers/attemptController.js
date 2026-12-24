@@ -57,6 +57,10 @@ const submitAttempt = asyncHandler(async (req, res) => {
       attemptId: attempt._id.toString(),
       status: attempt.status,
       score: attempt.score,
+      solution: {
+        line: challenge.answerLine,
+        type: challenge.answerType,
+      },
     });
   }
 
@@ -71,6 +75,11 @@ const submitAttempt = asyncHandler(async (req, res) => {
       lineCorrect: graded.lineCorrect,
       typeCorrect: graded.typeCorrect,
       submittedAt: attempt.submittedAt,
+      // Safe to reveal only after this challenge attempt is permanently recorded
+      solution: {
+        line: challenge.answerLine,
+        type: challenge.answerType,
+      },
     },
   });
 });

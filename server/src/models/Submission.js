@@ -25,6 +25,11 @@ const submissionSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    // Set to true only when faculty explicitly grants a retake; reset once generated
+    retakeAllowed: {
+      type: Boolean,
+      default: false,
+    },
     // Optional faculty-enforced bug type for a retake (hidden from student responses)
     forcedBugType: {
       type: String,

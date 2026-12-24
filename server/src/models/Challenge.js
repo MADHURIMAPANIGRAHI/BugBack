@@ -13,13 +13,13 @@ const challengeSchema = new mongoose.Schema(
       type: Number,
       default: 1,
       min: 1,
-      max: 10,
+      max: 5,
     },
     totalQuestions: {
       type: Number,
       default: 1,
       min: 1,
-      max: 10,
+      max: 5,
     },
     assignmentId: {
       type: mongoose.Schema.Types.ObjectId,

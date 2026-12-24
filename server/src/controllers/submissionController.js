@@ -77,7 +77,7 @@ const listMySubmissions = asyncHandler(async (req, res) => {
     assignmentId: assignment._id,
     studentId: req.user._id,
   })
-    .select('fileName createdAt')
+    .select('fileName createdAt retakeAllowed')
     .sort({ createdAt: -1 });
 
   const submissionIds = submissions.map((s) => s._id);
@@ -127,6 +127,7 @@ const listMySubmissions = asyncHandler(async (req, res) => {
       id: s._id.toString(),
       fileName: s.fileName,
       createdAt: s.createdAt,
+      retakeAllowed: Boolean(s.retakeAllowed),
       challengeId: nextOpen ? nextOpen._id.toString() : null,
       challengeStarted: chList.some((c) => Boolean(c.startedAt)),
       questionCount: chList.length || assignment.questionCount || 1,

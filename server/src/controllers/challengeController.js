@@ -85,7 +85,7 @@ const generateChallenge = asyncHandler(async (req, res) => {
     }
   }
 
-  const targetCount = Math.min(10, Math.max(1, assignment.questionCount || 1));
+  const targetCount = Math.min(5, Math.max(1, assignment.questionCount || 1));
   const picked = [];
   const seenKeys = new Set();
   const maxAttempts = Math.max(10, targetCount * 8);
@@ -137,6 +137,11 @@ const generateChallenge = asyncHandler(async (req, res) => {
     }))
   );
 
+  if (submission.retakeAllowed) {
+    submission.retakeAllowed = false;
+    await submission.save();
+  }
+
   return res.status(201).json({
     challenge: toSafeChallengeMeta(created[0], isFacultyOwner),
     challenges: created.map((c) => toSafeChallengeMeta(c, isFacultyOwner)),
@@ -176,6 +181,17 @@ const startChallenge = asyncHandler(async (req, res) => {
     siblingAttempts.map((a) => [a.challengeId.toString(), a])
   );
   const attempt = attemptByChallengeId.get(current._id.toString()) || null;
+  let solution = null;
+  if (attempt && attempt.status !== 'voided') {
+    // Reveal the answer only when the student revisits an already-completed attempt
+    const answerDoc = await Challenge.findById(current._id).select('+answerLine +answerType');
+    if (answerDoc) {
+      solution = {
+        line: answerDoc.answerLine,
+        type: answerDoc.answerType,
+      };
+    }
+  }
 
   const siblings = siblingDocs.map((doc) => {
     const at = attemptByChallengeId.get(doc._id.toString());
@@ -211,6 +227,7 @@ const startChallenge = asyncHandler(async (req, res) => {
           score: attempt.score,
           submittedAt: attempt.submittedAt,
           reported: Boolean(attempt.unfairReason),
+          ...(solution ? { solution } : {}),
         }
       : null,
     siblings,
@@ -241,6 +258,7 @@ const allowRetake = asyncHandler(async (req, res) => {
     forcedBugType = parsed.data?.preferredType || null;
   }
 
+  submission.retakeAllowed = true;
   submission.forcedBugType = forcedBugType;
   await submission.save();
 

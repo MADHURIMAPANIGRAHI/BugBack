@@ -14,7 +14,11 @@ const SOURCE = 'function check(x) {\n  if (x < 5) {\n    return true;\n  }\n  re
 
 function containsAnswerKeys(body) {
   const json = JSON.stringify(body || {});
-  return json.includes('answerLine') || json.includes('answerType');
+  return (
+    json.includes('answerLine') ||
+    json.includes('answerType') ||
+    json.includes('"solution"')
+  );
 }
 
 describe('Anti-cheat & security checks', () => {
@@ -184,7 +188,12 @@ describe('Anti-cheat & security checks', () => {
       .post(`/api/challenges/${challengeId}/attempts`)
       .set(authHeader(student.token))
       .send({ chosenLine: 1, chosenType: 'syntax' });
-    expect(containsAnswerKeys(attemptRes.body)).toBe(false);
+    // Raw internal keys never leak; post-submit solution is returned only after recording
+    expect(attemptRes.status).toBe(201);
+    expect(JSON.stringify(attemptRes.body)).not.toContain('answerLine');
+    expect(JSON.stringify(attemptRes.body)).not.toContain('answerType');
+    expect(attemptRes.body.attempt.solution).toBeDefined();
+    expect(attemptRes.body.attempt.solution.type).toBe('unit_boundary');
 
     // Confirm faculty report IS allowed to see bugType and answerLine
     const reportRes = await request(app)

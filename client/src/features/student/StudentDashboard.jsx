@@ -347,21 +347,33 @@ export function StudentDashboard() {
 
                   {subsLoading ? (
                     <div className="skeleton h-24 rounded-2xl" aria-busy="true" />
-                  ) : submissions.some((s) => !s.attempt) && !showNewUpload ? (
+                  ) : submissions.length > 0 && !showNewUpload ? (
                     (() => {
-                      const hasRetakeReady = submissions.some((s) => !s.challengeId && !s.attempt);
+                      const hasRetakeReady = submissions.some(
+                        (s) => Boolean(s.retakeAllowed) && !s.challengeId && !s.attempt
+                      );
+                      const hasUngenerated = submissions.some((s) => !s.challengeId && !s.attempt);
+                      const hasLive = submissions.some((s) => !s.attempt);
                       return (
                         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-pine-border bg-pine-soft/60 px-5 py-4">
                           <div className="space-y-0.5">
                             <p className="text-sm font-medium text-pine">
                               {hasRetakeReady
                                 ? 'Retake enabled by your instructor'
-                                : 'Finish your live challenge first'}
+                                : hasUngenerated
+                                  ? 'File uploaded — upload locked'
+                                  : hasLive
+                                    ? 'Challenge in progress — upload locked'
+                                    : 'Submission completed — upload locked'}
                             </p>
                             <p className="text-xs text-ink-secondary">
                               {hasRetakeReady
                                 ? 'Click Generate challenge below to reuse the same file, or upload/paste new code.'
-                                : 'Complete the pending challenge below before uploading another file.'}
+                                : hasUngenerated
+                                  ? 'Click Generate challenge below to start your questions (3 min each).'
+                                  : hasLive
+                                    ? 'Continue your pending questions below. Each question has its own 3-minute timer.'
+                                    : 'You have already submitted for this assignment. Wait for your instructor if you need a retake.'}
                             </p>
                           </div>
                           {hasRetakeReady && (
@@ -392,8 +404,11 @@ export function StudentDashboard() {
                       )}
                       <UploadCode
                         assignmentId={activeAssignment.id}
-                        onUploaded={() => {
+                        onUploaded={async (uploaded) => {
                           setShowNewUpload(false);
+                          if (uploaded?.id) {
+                            await handleStartOrGenerate(uploaded);
+                          }
                           loadSubmissions(activeAssignment.id);
                         }}
                       />
