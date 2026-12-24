@@ -161,6 +161,29 @@ function collectLogicalAndBoundaryCandidates(source, fnInfo) {
         });
       }
 
+      // Empty/single-item collection boundary: x.length === 0 -> x.length === 1 (or > 0 -> > 1)
+      if (
+        (node.operator === '===' || node.operator === '==' || node.operator === '>') &&
+        node.left &&
+        node.left.type === 'MemberExpression' &&
+        !node.left.computed &&
+        node.left.property &&
+        node.left.property.name === 'length' &&
+        node.right &&
+        node.right.type === 'NumericLiteral' &&
+        node.right.value === 0
+      ) {
+        candidates.push({
+          type: 'unit_boundary',
+          fnInfo,
+          start: node.right.start,
+          end: node.right.end,
+          original: '0',
+          replacement: '1',
+          line: getLineNumberAt(source, node.right.start),
+        });
+      }
+
       const replacement = BOUNDARY_SWAPS[node.operator];
       if (!replacement) return;
       const range = findOperatorRange(source, node);
@@ -174,6 +197,24 @@ function collectLogicalAndBoundaryCandidates(source, fnInfo) {
         original: node.operator,
         replacement,
         line: getLineNumberAt(source, range.start),
+      });
+    },
+    OptionalMemberExpression(nodePath) {
+      const { node } = nodePath;
+      // Null/undefined edge case: obj?.prop -> obj.prop
+      if (!node.optional || !node.object || !node.property) return;
+      const between = source.slice(node.object.end, node.property.start);
+      const qIdx = between.indexOf('?.');
+      if (qIdx === -1) return;
+      const start = node.object.end + qIdx;
+      candidates.push({
+        type: 'unit_boundary',
+        fnInfo,
+        start,
+        end: start + 2,
+        original: '?.',
+        replacement: '.',
+        line: getLineNumberAt(source, start),
       });
     },
     ArrowFunctionExpression(nodePath) {
@@ -246,24 +287,144 @@ function collectLogicalAndBoundaryCandidates(source, fnInfo) {
   const REVERSE_COMPARISON = { '<': '>=', '<=': '>', '>': '<=', '>=': '<' };
   fnInfo.path.traverse({
     BinaryExpression(nodePath) {
-      const replacement = REVERSE_COMPARISON[nodePath.node.operator];
+      const { node, parent } = nodePath;
+      // Incorrect operator precedence: (a + b) / 2 -> a + b / 2
+      if (
+        node.extra &&
+        node.extra.parenthesized &&
+        (node.operator === '+' || node.operator === '-') &&
+        parent &&
+        parent.type === 'BinaryExpression' &&
+        (parent.operator === '*' || parent.operator === '/' || parent.operator === '%')
+      ) {
+        const parenStart = node.extra.parenStart;
+        const afterParen = source.indexOf(')', node.end);
+        if (typeof parenStart === 'number' && parenStart >= 0 && afterParen !== -1) {
+          candidates.push({
+            type: 'logical',
+            fnInfo,
+            start: parenStart,
+            end: afterParen + 1,
+            original: source.slice(parenStart, afterParen + 1),
+            replacement: source.slice(node.start, node.end),
+            line: getLineNumberAt(source, parenStart),
+          });
+        }
+      }
+
+      const replacement = REVERSE_COMPARISON[node.operator];
       if (!replacement) return;
-      const parent = nodePath.parent;
       const inCondition =
         parent &&
-        ((parent.type === 'IfStatement' && parent.test === nodePath.node) ||
-          (parent.type === 'WhileStatement' && parent.test === nodePath.node));
+        ((parent.type === 'IfStatement' && parent.test === node) ||
+          (parent.type === 'WhileStatement' && parent.test === node));
       if (!inCondition) return;
-      const range = findOperatorRange(source, nodePath.node);
+      const range = findOperatorRange(source, node);
       if (!range) return;
       candidates.push({
         type: 'logical',
         fnInfo,
         start: range.start,
         end: range.end,
-        original: nodePath.node.operator,
+        original: node.operator,
         replacement,
         line: getLineNumberAt(source, range.start),
+      });
+    },
+    LogicalExpression(nodePath) {
+      const { node, parent } = nodePath;
+      // Incorrect operator precedence: (a || b) && c -> a || b && c
+      if (
+        node.extra &&
+        node.extra.parenthesized &&
+        node.operator === '||' &&
+        parent &&
+        parent.type === 'LogicalExpression' &&
+        parent.operator === '&&'
+      ) {
+        const parenStart = node.extra.parenStart;
+        const afterParen = source.indexOf(')', node.end);
+        if (typeof parenStart === 'number' && parenStart >= 0 && afterParen !== -1) {
+          candidates.push({
+            type: 'logical',
+            fnInfo,
+            start: parenStart,
+            end: afterParen + 1,
+            original: source.slice(parenStart, afterParen + 1),
+            replacement: source.slice(node.start, node.end),
+            line: getLineNumberAt(source, parenStart),
+          });
+        }
+      }
+    },
+    SwitchStatement(nodePath) {
+      // Switch statement fall-through: drop break; from a non-last case
+      const cases = nodePath.node.cases || [];
+      for (let i = 0; i < cases.length - 1; i += 1) {
+        const consequent = cases[i].consequent || [];
+        const lastStmt = consequent[consequent.length - 1];
+        if (
+          lastStmt &&
+          lastStmt.type === 'BreakStatement' &&
+          !lastStmt.label &&
+          typeof lastStmt.start === 'number'
+        ) {
+          candidates.push({
+            type: 'logical',
+            fnInfo,
+            start: lastStmt.start,
+            end: lastStmt.end,
+            original: source.slice(lastStmt.start, lastStmt.end),
+            replacement: '',
+            line: getLineNumberAt(source, lastStmt.start),
+          });
+        }
+      }
+    },
+    BlockStatement(nodePath) {
+      // Unreachable / dead code: swap return with the preceding expression statement
+      const body = nodePath.node.body || [];
+      if (body.length < 2) return;
+      const prev = body[body.length - 2];
+      const last = body[body.length - 1];
+      if (
+        prev.type === 'ExpressionStatement' &&
+        last.type === 'ReturnStatement' &&
+        prev.loc.start.line === prev.loc.end.line &&
+        last.loc.start.line === last.loc.end.line
+      ) {
+        const between = source.slice(prev.end, last.start);
+        const prevText = source.slice(prev.start, prev.end);
+        const lastText = source.slice(last.start, last.end);
+        candidates.push({
+          type: 'logical',
+          fnInfo,
+          start: prev.start,
+          end: last.end,
+          original: source.slice(prev.start, last.end),
+          replacement: `${lastText}${between}${prevText}`,
+          line: getLineNumberAt(source, prev.start),
+        });
+      }
+    },
+    AssignmentExpression(nodePath) {
+      // Shadowed variable bug: x = val -> let x = val in inner block
+      const { node, parent } = nodePath;
+      if (node.operator !== '=' || !parent || parent.type !== 'ExpressionStatement') return;
+      if (!node.left || node.left.type !== 'Identifier') return;
+      const blockParent = nodePath.findParent((p) => p.isBlockStatement());
+      if (!blockParent || blockParent === fnInfo.path.get('body')) return;
+      const binding = blockParent.scope.getBinding(node.left.name);
+      if (!binding || (binding.kind !== 'let' && binding.kind !== 'var')) return;
+      if (binding.scope === blockParent.scope) return;
+      candidates.push({
+        type: 'logical',
+        fnInfo,
+        start: node.left.start,
+        end: node.left.end,
+        original: node.left.name,
+        replacement: `let ${node.left.name}`,
+        line: getLineNumberAt(source, node.left.start),
       });
     },
   });
@@ -496,6 +657,48 @@ function collectFunctionalCandidates(source, fnInfo) {
           line: getLineNumberAt(source, node.property.start),
         });
       }
+      // Timezone/UTC mismatch: getUTCDate -> getDate
+      if (node.property.name === 'getUTCDate') {
+        candidates.push({
+          type: 'functional',
+          fnInfo,
+          start: node.property.start,
+          end: node.property.end,
+          original: 'getUTCDate',
+          replacement: 'getDate',
+          line: getLineNumberAt(source, node.property.start),
+        });
+      }
+    },
+    CallExpression(nodePath) {
+      const { node } = nodePath;
+      if (node.callee && node.callee.type === 'MemberExpression' && !node.callee.computed) {
+        const method = node.callee.property && node.callee.property.name;
+        // Case-sensitive search bug: drop .toLowerCase() / .toUpperCase()
+        if ((method === 'toLowerCase' || method === 'toUpperCase') && node.arguments.length === 0) {
+          candidates.push({
+            type: 'functional',
+            fnInfo,
+            start: node.callee.object.end,
+            end: node.end,
+            original: source.slice(node.callee.object.end, node.end),
+            replacement: '',
+            line: getLineNumberAt(source, node.callee.property.start),
+          });
+        }
+        // Timezone/UTC mismatch: .toISOString() -> .toLocaleString()
+        if (method === 'toISOString' && node.arguments.length === 0) {
+          candidates.push({
+            type: 'functional',
+            fnInfo,
+            start: node.callee.property.start,
+            end: node.callee.property.end,
+            original: 'toISOString',
+            replacement: 'toLocaleString',
+            line: getLineNumberAt(source, node.callee.property.start),
+          });
+        }
+      }
     },
   });
 
@@ -521,8 +724,63 @@ function collectDataCandidates(source, fnInfo) {
         line: getLineNumberAt(source, range.start),
       });
     },
+    LogicalExpression(nodePath) {
+      // Implicit falsy coercion: val ?? defaultVal -> val || defaultVal
+      if (nodePath.node.operator !== '??') return;
+      const range = findOperatorRange(source, nodePath.node);
+      if (!range) return;
+      candidates.push({
+        type: 'data',
+        fnInfo,
+        start: range.start,
+        end: range.end,
+        original: '??',
+        replacement: '||',
+        line: getLineNumberAt(source, range.start),
+      });
+    },
     CallExpression(nodePath) {
       const { node } = nodePath;
+      // NaN comparison bug: Number.isNaN(x) -> x === NaN
+      if (
+        node.callee &&
+        node.callee.type === 'MemberExpression' &&
+        !node.callee.computed &&
+        node.callee.object &&
+        node.callee.object.name === 'Number' &&
+        node.callee.property &&
+        node.callee.property.name === 'isNaN' &&
+        node.arguments.length === 1
+      ) {
+        const argText = source.slice(node.arguments[0].start, node.arguments[0].end);
+        candidates.push({
+          type: 'data',
+          fnInfo,
+          start: node.start,
+          end: node.end,
+          original: source.slice(node.start, node.end),
+          replacement: `${argText} === NaN`,
+          line: getLineNumberAt(source, node.start),
+        });
+      }
+      // String coercion trap: Number(x) -> x
+      if (
+        node.callee &&
+        node.callee.type === 'Identifier' &&
+        node.callee.name === 'Number' &&
+        node.arguments.length === 1
+      ) {
+        const argText = source.slice(node.arguments[0].start, node.arguments[0].end);
+        candidates.push({
+          type: 'data',
+          fnInfo,
+          start: node.start,
+          end: node.end,
+          original: source.slice(node.start, node.end),
+          replacement: argText,
+          line: getLineNumberAt(source, node.start),
+        });
+      }
       // Date equality by reference trap: date.getTime() -> date
       if (
         node.callee &&
@@ -718,7 +976,8 @@ function collectAssignmentInConditionCandidates(source, fnInfo) {
           (parent.type === 'IfStatement' ||
             parent.type === 'WhileStatement' ||
             parent.type === 'DoWhileStatement' ||
-            parent.type === 'ForStatement')) ||
+            parent.type === 'ForStatement' ||
+            parent.type === 'ConditionalExpression')) ||
         (parent &&
           (parent.type === 'ArrowFunctionExpression' || parent.type === 'ReturnStatement') &&
           nodePath.findParent(
@@ -879,6 +1138,24 @@ function collectLoopBugCandidates(source, fnInfo) {
             line: getLineNumberAt(source, range.start),
           });
         },
+      });
+    },
+    ForOfStatement(nodePath) {
+      const { left, right } = nodePath.node;
+      // for...in vs for...of mix-up: for (const x of arr) -> for (const x in arr)
+      if (!left || !right || typeof left.end !== 'number' || typeof right.start !== 'number') return;
+      const between = source.slice(left.end, right.start);
+      const match = /\bof\b/.exec(between);
+      if (!match) return;
+      const start = left.end + match.index;
+      candidates.push({
+        type: 'loop_bug',
+        fnInfo,
+        start,
+        end: start + 2,
+        original: 'of',
+        replacement: 'in',
+        line: getLineNumberAt(source, start),
       });
     },
     CallExpression(nodePath) {

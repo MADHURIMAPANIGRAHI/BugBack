@@ -285,4 +285,76 @@ describe('mutationService', () => {
     expect(mutation.answerType).toBe('syntax');
     expect(() => parseJavaScript(mutation.mutatedSource)).toThrow();
   });
+
+  test('plants logical operator precedence bug ((a + b) / 2 -> a + b / 2)', () => {
+    const source = 'function avg(a, b) {\n  return (a + b) / 2;\n}';
+    const mutation = createMutation(source, { preferredType: 'logical', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('logical');
+    expect(mutation.mutatedFunction).toContain('a + b / 2');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants switch statement fall-through logical bug (removes break;)', () => {
+    const source = [
+      'function label(n) {',
+      '  let out = "";',
+      '  switch (n) {',
+      '    case 1:',
+      '      out = "one";',
+      '      break;',
+      '    default:',
+      '      out = "other";',
+      '  }',
+      '  return out;',
+      '}',
+    ].join('\n');
+    const mutation = createMutation(source, { preferredType: 'logical', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('logical');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants shadowed variable logical bug (x = 1 -> let x = 1)', () => {
+    const source = [
+      'function shadow(flag) {',
+      '  let total = 0;',
+      '  if (flag) {',
+      '    total = 10;',
+      '  }',
+      '  return total;',
+      '}',
+    ].join('\n');
+    const mutation = createMutation(source, { preferredType: 'logical', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('logical');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants nullish coalescing falsy coercion data bug (?? -> ||)', () => {
+    const source = 'function getPort(cfg) {\n  return cfg.port ?? 3000;\n}';
+    const mutation = createMutation(source, { preferredType: 'data', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('data');
+    expect(mutation.mutatedFunction).toContain('||');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants optional chaining removal unit_boundary bug (?. -> .)', () => {
+    const source = 'function getName(user) {\n  return user?.name;\n}';
+    const mutation = createMutation(source, { preferredType: 'unit_boundary', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('unit_boundary');
+    expect(mutation.mutatedFunction).toContain('user.name');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
+
+  test('plants for...of to for...in loop bug', () => {
+    const source = 'function sumAll(nums) {\n  let t = 0;\n  for (const n of nums) { t += n; }\n  return t;\n}';
+    const mutation = createMutation(source, { preferredType: 'loop_bug', allowFallback: false });
+    expect(mutation.ok).toBe(true);
+    expect(mutation.answerType).toBe('loop_bug');
+    expect(mutation.mutatedFunction).toContain('for (const n in nums)');
+    expect(() => parseJavaScript(mutation.mutatedSource)).not.toThrow();
+  });
 });
